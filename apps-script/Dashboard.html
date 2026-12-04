@@ -462,7 +462,7 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
     <div class="toolbar">
       <div class="search">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <input id="q" type="text" placeholder="Cari aktivitas, PIC, kategori…">
+        <input id="q" type="text" placeholder="Cari aktivitas, PIC, kategori…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
       </div>
       <div class="chips" id="catChips"></div>
       <div class="chips" id="stsChips"></div>
@@ -517,7 +517,7 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
     <h3 id="emTitle">Edit Aktivitas</h3>
     <div class="m-sub" id="emSub"></div>
     <div class="f-grid">
-      <div class="f-row full"><label for="f_pic">PIC / Penanggung Jawab</label><input id="f_pic" type="text" maxlength="100" placeholder="mis. Tim Mekanik"></div>
+      <div class="f-row full"><label for="f_pic">PIC / Penanggung Jawab</label><input id="f_pic" type="text" maxlength="100" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="mis. Tim Mekanik"></div>
       <div class="f-row"><label for="f_r_mulai">Rencana Mulai</label><input id="f_r_mulai" type="date"></div>
       <div class="f-row"><label for="f_r_selesai">Rencana Selesai</label><input id="f_r_selesai" type="date"></div>
       <div class="f-row"><label for="f_a_mulai">Realisasi Mulai</label><input id="f_a_mulai" type="date"></div>
@@ -528,7 +528,7 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
       <div class="f-row"><label for="f_prioritas">Prioritas</label><select id="f_prioritas">
         <option>Tinggi</option><option>Sedang</option><option>Rendah</option>
       </select></div>
-      <div class="f-row full"><label for="f_keterangan">Keterangan / Catatan Lapangan</label><textarea id="f_keterangan" maxlength="300" placeholder="mis. material sudah tiba, pengerjaan mulai Senin…"></textarea></div>
+      <div class="f-row full"><label for="f_keterangan">Keterangan / Catatan Lapangan</label><textarea id="f_keterangan" maxlength="300" autocomplete="off" spellcheck="false" placeholder="mis. material sudah tiba, pengerjaan mulai Senin…"></textarea></div>
     </div>
     <div class="m-actions">
       <button class="btn" id="emBatal">Batal</button>
@@ -1180,6 +1180,22 @@ function renderChips(){
   document.getElementById("btnReset").style.display=active?"":"none";
 }
 document.getElementById("q").addEventListener("input",e=>{ state.q=e.target.value.trim(); renderAll(true); });
+/* Chrome/Edge kadang mengisi ulang kolom cari dengan data profil (email) saat refresh.
+   Load baru = filter selalu kosong: bersihkan DOM+state; bfcache (pageshow persisted)
+   hanya menyinkronkan DOM ke state agar teks suntikan browser hilang tanpa menghapus filter asli. */
+function bersihkanKolomCari(){
+  state.q = "";
+  const q = document.getElementById("q");
+  if (q && q.value !== "") q.value = "";
+  renderTable();
+}
+function syncKolomCari(){ const q=document.getElementById("q"); if(q && q.value!==state.q) q.value=state.q; }
+window.addEventListener("load", function(){
+  bersihkanKolomCari();
+  setTimeout(bersihkanKolomCari, 350);   /* beberapa browser mengisi setelah load */
+  setTimeout(bersihkanKolomCari, 1200);
+});
+window.addEventListener("pageshow", function(e){ if (e && e.persisted) syncKolomCari(); });
 document.getElementById("btnReset").addEventListener("click",()=>{
   state.q=""; document.getElementById("q").value="";
   state.cats.clear(); state.sts.clear(); state.prios.clear(); renderAll();
