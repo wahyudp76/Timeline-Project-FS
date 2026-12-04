@@ -336,13 +336,13 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
 .toast.err{border-color:rgba(248,113,113,.55)}
 .toast.warn{border-color:rgba(251,191,36,.55)}
 /* scroll to top */
-.btn-top{position:fixed; left:18px; bottom:18px; z-index:90; width:46px; height:46px; border-radius:50%;
+.btn-top{position:fixed; right:18px; bottom:18px; z-index:90; width:46px; height:46px; border-radius:50%;
   border:1px solid var(--line2); background:var(--card-solid); color:var(--txt); font-size:19px; line-height:1;
   cursor:pointer; box-shadow:var(--shadow); opacity:0; transform:translateY(14px); pointer-events:none;
   transition:opacity .25s, transform .25s, border-color .2s, color .2s}
 .btn-top.show{opacity:1; transform:translateY(0); pointer-events:auto}
 .btn-top:hover{border-color:var(--teal); color:var(--teal)}
-@media (max-width:640px){ .f-grid{grid-template-columns:1fr} .toast{left:14px; right:14px; max-width:none} .btn-top{left:14px; bottom:14px} }
+@media (max-width:640px){ .f-grid{grid-template-columns:1fr} .toast{left:14px; right:14px; max-width:none} .btn-top{right:14px; bottom:14px} }
 /* print */
 @media print{
   :root{--bg:#fff; --bg2:#fff; --card:#fff; --card-solid:#fff; --txt:#111; --muted:#444; --faint:#777; --line:#ccc; --line2:#bbb; --shadow:none}
