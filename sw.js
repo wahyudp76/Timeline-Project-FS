@@ -1,5 +1,5 @@
 /* Service worker minimal untuk dashboard Irigasi 2027 (app-shell offline). */
-const CACHE = "irigasi2027-v4";
+const CACHE = "irigasi2027-v5";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest",
                 "./icon-16.png", "./icon-32.png", "./icon-180.png",
                 "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
@@ -17,8 +17,10 @@ self.addEventListener("fetch", function (e) {
   var url;
   try { url = new URL(req.url); } catch (err) { return; }
   if (url.origin !== location.origin) return; /* jangan cache lintas-origin (API JSONP) */
+  /* navigasi/dokumen: selalu ambil segar dari jaringan (bypass HTTP cache browser) */
+  var opts = (req.mode === "navigate" || req.destination === "document") ? { cache: "reload" } : undefined;
   e.respondWith(
-    fetch(req).then(function (r) {
+    fetch(req, opts).then(function (r) {
       var copy = r.clone();
       caches.open(CACHE).then(function (c) { return c.put(req, copy); }).catch(function () {});
       return r;

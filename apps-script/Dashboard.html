@@ -462,7 +462,7 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
     <div class="toolbar">
       <div class="search">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <input id="q" type="text" placeholder="Cari aktivitas, PIC, kategori…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <input id="q" type="text" placeholder="Cari aktivitas, PIC, kategori…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly>
       </div>
       <div class="chips" id="catChips"></div>
       <div class="chips" id="stsChips"></div>
@@ -1180,9 +1180,13 @@ function renderChips(){
   document.getElementById("btnReset").style.display=active?"":"none";
 }
 document.getElementById("q").addEventListener("input",e=>{ state.q=e.target.value.trim(); renderAll(true); });
-/* Chrome/Edge kadang mengisi ulang kolom cari dengan data profil (email) saat refresh.
-   Load baru = filter selalu kosong: bersihkan DOM+state; bfcache (pageshow persisted)
-   hanya menyinkronkan DOM ke state agar teks suntikan browser hilang tanpa menghapus filter asli. */
+/* ===== Anti autofill browser pada kolom cari =====
+   Chrome/Safari/ekstensi gemar menyuntikkan data profil (email) ke field teks.
+   Tameng 3 lapis:
+   1) field lahir dengan `readonly` — browser tidak mau mengisi field readonly;
+      readonly dilepas begitu user benar-benar berinteraksi (klik/tap/focus);
+   2) pembersih saat load + sapuan telat (browser kadang mengisi SETELAH load);
+   3) penjaga 15 detik: teks suntikan yang tidak cocok dengan state aplikasi dihapus. */
 function bersihkanKolomCari(){
   state.q = "";
   const q = document.getElementById("q");
@@ -1190,12 +1194,29 @@ function bersihkanKolomCari(){
   renderTable();
 }
 function syncKolomCari(){ const q=document.getElementById("q"); if(q && q.value!==state.q) q.value=state.q; }
-window.addEventListener("load", function(){
-  bersihkanKolomCari();
-  setTimeout(bersihkanKolomCari, 350);   /* beberapa browser mengisi setelah load */
-  setTimeout(bersihkanKolomCari, 1200);
-});
-window.addEventListener("pageshow", function(e){ if (e && e.persisted) syncKolomCari(); });
+(function(){
+  const q = document.getElementById("q");
+  if (!q) return;
+  const lepas = function(){ q.removeAttribute("readonly"); };
+  q.addEventListener("pointerdown", lepas);
+  q.addEventListener("touchstart", lepas, {passive:true});
+  q.addEventListener("focus", lepas);
+  window.addEventListener("load", function(){
+    bersihkanKolomCari();
+    setTimeout(bersihkanKolomCari, 350);
+    setTimeout(bersihkanKolomCari, 1200);
+  });
+  window.addEventListener("pageshow", function(e){ if (e && e.persisted) syncKolomCari(); });
+  let n = 0;
+  const iv = setInterval(function(){
+    /* hanya jika kolom tidak sedang dipakai user */
+    if (document.activeElement !== q && q.value !== "" && q.value !== state.q){
+      q.value = state.q;
+      renderTable();
+    }
+    if (++n > 60) clearInterval(iv);   /* berhenti setelah ±15 detik */
+  }, 250);
+})();
 document.getElementById("btnReset").addEventListener("click",()=>{
   state.q=""; document.getElementById("q").value="";
   state.cats.clear(); state.sts.clear(); state.prios.clear(); renderAll();
