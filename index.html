@@ -295,6 +295,23 @@ html[data-theme="light"] #tip{background:#fff; box-shadow:0 12px 30px rgba(15,23
 .present .brand h1{font-size:23px}
 .present .g-label .nm b{font-size:13px}
 /* responsive */
+/* per-PIC progress */
+.pic-wrap{display:flex; flex-direction:column; gap:8px; margin-top:4px}
+.pic-row{display:grid; grid-template-columns:minmax(120px,1fr) 2fr minmax(150px,1.1fr) minmax(92px,auto); gap:12px; align-items:center; padding:8px 12px; border:1px solid var(--line); border-radius:12px; background:rgba(148,163,184,.04); transition:border-color .15s, background .15s}
+.pic-row:hover{border-color:var(--line2); background:rgba(148,163,184,.08)}
+.pic-name{min-width:0}
+.pic-name b{display:block; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.pic-name small{color:var(--faint); font-size:11px}
+.pic-stack{display:flex; height:16px; border-radius:99px; overflow:hidden; background:rgba(148,163,184,.12); min-width:10px}
+.pic-stack i{display:block; height:100%}
+.pic-prog{display:flex; align-items:center; gap:8px}
+.pic-dead{font-size:11.5px; text-align:right; color:var(--muted); white-space:nowrap; line-height:1.35}
+.pic-dead b{color:var(--txt)}
+.pic-dead .late{color:var(--red); font-weight:700}
+.pic-insights{margin-top:12px; display:flex; flex-direction:column; gap:6px}
+.pic-insights .ins{display:flex; gap:8px; align-items:flex-start; font-size:12.5px; color:var(--muted); border-left:2px solid var(--line2); padding:2px 0 2px 10px}
+.pic-insights .ins b{color:var(--txt)}
+@media (max-width:860px){ .pic-row{grid-template-columns:1fr; gap:6px} .pic-dead{text-align:left} }
 @media (max-width:1100px){ .kpis{grid-template-columns:repeat(3,1fr)} .grid-2{grid-template-columns:1fr} }
 @media (max-width:640px){ .kpis{grid-template-columns:repeat(2,1fr)} .week-badge{align-items:flex-start} }
 /* ============ TOMBOL EDIT PER BARIS ============ */
@@ -454,6 +471,22 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
     <div class="wl-x" id="wlX"></div>
     <div class="wl-months" id="wlMonths"></div>
     <p class="hint" style="margin-top:8px">Gunakan grafik ini untuk merencanakan ketersediaan tim: pekan dengan batang tertinggi = beban tim terpadat.</p>
+  </section>
+
+  <!-- ================= PER PIC ================= -->
+  <section class="card">
+    <div class="card-h">
+      <h2><span class="dot"></span>Progres per PIC</h2>
+      <span class="hint">Agregat otomatis dari Detail Aktivitas • mengikuti filter aktif • arahkan kursor ke baris untuk rincian</span>
+    </div>
+    <div class="pic-wrap" id="picWrap"></div>
+    <div class="legend" style="margin-top:10px">
+      <span class="lg-real"><i style="background:#34d399"></i>Selesai</span>
+      <span class="lg-real"><i style="background:#2dd4bf"></i>Berjalan</span>
+      <span class="lg-plan"><i style="background:#60a5fa"></i>Direncanakan</span>
+      <span class="lg-plan"><i style="background:#f87171"></i>Tertunda</span>
+    </div>
+    <div class="pic-insights" id="picInsights"></div>
   </section>
 
   <!-- ================= TABLE ================= -->
@@ -1122,6 +1155,68 @@ function renderWorkload(){
   });
 }
 
+/* ================= PER PIC ================= */
+function picAgg(){
+  const list=filtered();
+  const by={};
+  list.forEach(a=>{ const p=((a.pic||"").trim())||"Tanpa PIC"; (by[p]=by[p]||[]).push(a); });
+  return Object.keys(by).map(function(p){
+    const L=by[p];
+    const sts=STATUS_ORDER.map(s=>({s:s, n:L.filter(a=>a.eff===s).length})).filter(x=>x.n>0);
+    const open=L.filter(a=>a.eff!=="Selesai");
+    const late=open.filter(a=>a.flags.indexOf("lewat-jadwal")>=0 || a.flags.indexOf("terlambat-mulai")>=0).length;
+    const next=open.filter(a=>a.rS).sort(function(x,y){return x.rS-y.rS;})[0];
+    return { pic:p, list:L, n:L.length, sts:sts, prog:progOf(L), late:late,
+             nextD:next?next.rS:null, share:list.length?L.length/list.length:0 };
+  }).sort(function(a,b){ return b.n-a.n || a.pic.localeCompare(b.pic); });
+}
+function renderPics(){
+  const wrap=document.getElementById("picWrap"), ins=document.getElementById("picInsights");
+  const rows=picAgg();
+  if(!rows.length){ wrap.innerHTML='<p class="hint">Tidak ada aktivitas pada filter saat ini.</p>'; ins.innerHTML=""; return; }
+  const maxN=Math.max.apply(null,rows.map(r=>r.n));
+  wrap.innerHTML=rows.map(function(r){
+    const barW=Math.max(10, r.n/maxN*100);
+    const segs=r.sts.map(x=>'<i style="width:'+(x.n/r.n*100)+'%; background:'+STATUS_COLOR[x.s]+'"></i>').join("");
+    const pw=Math.round(r.prog*100);
+    let dead;
+    if(r.late) dead='<span class="late">⚠ '+r.late+' lewat jadwal</span>';
+    else if(r.nextD) dead='tenggat <b>'+r.nextD.getDate()+' '+BULAN[r.nextD.getMonth()]+'</b><br><small>H-'+daysBetween(TODAY,r.nextD)+'</small>';
+    else dead='<span style="color:var(--green)">✓ semua selesai</span>';
+    return '<div class="pic-row" data-pic="'+r.pic.replace(/"/g,"&quot;")+'">'+
+      '<div class="pic-name"><b>'+r.pic+'</b><small>'+r.n+' aktivitas • '+pct(r.share,0)+' dari total</small></div>'+
+      '<div class="pic-stack" style="width:'+barW+'%">'+segs+'</div>'+
+      '<div class="pic-prog"><div class="prog-track"><i class="'+(pw>=100?"full":"")+'" data-w="'+pw+'"></i></div><span class="prog-num">'+pct(r.prog,0)+'</span></div>'+
+      '<div class="pic-dead">'+dead+'</div></div>';
+  }).join("");
+  requestAnimationFrame(function(){ wrap.querySelectorAll(".prog-track i").forEach(i=>i.style.width=i.dataset.w+"%"); });
+  wrap.querySelectorAll(".pic-row").forEach(function(row){
+    const r=rows.find(x=>x.pic===row.dataset.pic);
+    bindTip(row,function(){
+      const items=r.list.slice().sort(function(a,b){return a.no-b.no;}).map(a=>'<div class="t-row"><span>#'+a.no+' '+a.deskripsi+'</span><span>'+a.eff+' • '+pct(a.prog,0)+'</span></div>').join("");
+      return '<b>'+r.pic+'</b> — '+r.n+' aktivitas'+
+        '<div style="max-height:240px;overflow:auto;margin-top:4px">'+items+'</div>'+
+        '<div class="t-row" style="margin-top:4px"><span>Progres ('+(state.method==="w"?"bobot durasi":"rata-rata")+')</span><span><b>'+pct(r.prog)+'</b></span></div>'+
+        (r.late?'<div class="t-row"><span style="color:var(--red)">Lewat jadwal rencana</span><span>'+r.late+' aktivitas</span></div>':"");
+    });
+  });
+  /* analisa otomatis */
+  const tot=rows.reduce((s,r)=>s+r.n,0);
+  const doneAll=rows.filter(r=>r.prog>=1).length;
+  const top=rows[0];
+  const notDone=rows.filter(r=>r.prog<1);
+  const slow=notDone.slice().sort((a,b)=>a.prog-b.prog)[0];
+  const lateR=rows.slice().sort((a,b)=>b.late-a.late)[0];
+  const overall=progOf(filtered());
+  const H=[];
+  H.push('<div class="ins">📌<span><b>'+top.pic+'</b> memikul beban terbesar — '+top.n+' dari '+tot+' aktivitas ('+pct(top.share,0)+').'+(top.share>=0.3?' Konsentrasi tinggi: siapkan cadangan bila PIC ini overloaded.':'')+'</span></div>');
+  if(slow) H.push('<div class="ins">🐢<span>Progres terendah di antara yang belum selesai: <b>'+slow.pic+'</b> ('+pct(slow.prog)+') — '+(slow.prog<timePassed?'di bawah lintasan waktu; ':'')+pct(timePassed,0)+' periode proyek telah berlalu).</span></div>');
+  if(lateR && lateR.late) H.push('<div class="ins">⚠️<span><b>'+lateR.pic+'</b> punya '+lateR.late+' aktivitas lewat jadwal rencana — perlu percepatan atau pembaruan status di spreadsheet.</span></div>');
+  else H.push('<div class="ins">✅<span>Tidak ada aktivitas yang lewat jadwal rencana pada filter saat ini.</span></div>');
+  H.push('<div class="ins">📈<span>Keseluruhan: progres <b>'+pct(overall)+'</b> ('+(state.method==="w"?"bobot durasi":"rata-rata")+'), '+doneAll+' dari '+rows.length+' PIC sudah menuntaskan seluruh tugasnya.</span></div>');
+  ins.innerHTML=H.join("");
+}
+
 /* ================= TABLE ================= */
 function tagClass(s){ return "t-"+SLUG(s); }
 function condBadge(a){
@@ -1322,7 +1417,7 @@ document.getElementById("btnSync").addEventListener("click", runSync);
 /* ================= RENDER ALL ================= */
 function renderAll(skipChips){
   if(!skipChips) renderChips();
-  renderKPI(); renderStrip(); renderGantt(); renderCats(); renderDonut(); renderWorkload(); renderTable();
+  renderKPI(); renderStrip(); renderGantt(); renderCats(); renderDonut(); renderWorkload(); renderPics(); renderTable();
   const active=state.q||state.cats.size||state.sts.size||state.prios.size;
   document.getElementById("btnReset").style.display=active?"":"none";
 }
