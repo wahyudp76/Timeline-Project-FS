@@ -72,6 +72,10 @@ body{
   transition:all .18s ease; user-select:none}
 .btn:hover{border-color:var(--teal); color:var(--teal); background:rgba(45,212,191,.08)}
 .btn.icon{padding:8px 10px}
+.btn:disabled{opacity:.55; cursor:wait}
+.spin-ic{display:inline-block}
+.btn.busy .spin-ic{animation:spinIc .9s linear infinite}
+@keyframes spinIc{to{transform:rotate(360deg)}}
 /* ============ CARDS ============ */
 .card{background:var(--card); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow);
   backdrop-filter:blur(8px); padding:18px 20px; margin-bottom:18px}
@@ -339,12 +343,19 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
 .toast.ok{border-color:rgba(52,211,153,.55)}
 .toast.err{border-color:rgba(248,113,113,.55)}
 .toast.warn{border-color:rgba(251,191,36,.55)}
-@media (max-width:640px){ .f-grid{grid-template-columns:1fr} .toast{left:14px; right:14px; max-width:none} }
+/* scroll to top */
+.btn-top{position:fixed; left:18px; bottom:18px; z-index:90; width:46px; height:46px; border-radius:50%;
+  border:1px solid var(--line2); background:var(--card-solid); color:var(--txt); font-size:19px; line-height:1;
+  cursor:pointer; box-shadow:var(--shadow); opacity:0; transform:translateY(14px); pointer-events:none;
+  transition:opacity .25s, transform .25s, border-color .2s, color .2s}
+.btn-top.show{opacity:1; transform:translateY(0); pointer-events:auto}
+.btn-top:hover{border-color:var(--teal); color:var(--teal)}
+@media (max-width:640px){ .f-grid{grid-template-columns:1fr} .toast{left:14px; right:14px; max-width:none} .btn-top{left:14px; bottom:14px} }
 /* print */
 @media print{
   :root{--bg:#fff; --bg2:#fff; --card:#fff; --card-solid:#fff; --txt:#111; --muted:#444; --faint:#777; --line:#ccc; --line2:#bbb; --shadow:none}
   body{background:#fff}
-  .bg-glow,.top-actions,.toolbar,.btn,.seg,.edit-bar,.modal-wrap,.toast,.edit-th,.edit-td{display:none !important}
+  .bg-glow,.top-actions,.toolbar,.btn,.seg,.edit-bar,.modal-wrap,.toast,.edit-th,.edit-td,.btn-top{display:none !important}
   .card,.kpi{break-inside:avoid; border:1px solid #ccc}
   .gantt-scroll{overflow:visible}
 }
@@ -383,7 +394,7 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
       <button class="btn icon" id="btnTheme" title="Ganti tema gelap/terang">◐</button>
       <button class="btn" id="btnEdit" title="Mode edit — ubah status/tanggal/PIC langsung dari dashboard (tersimpan ke spreadsheet)">✏️ Edit</button>
       <button class="btn" id="btnPresent" title="Mode presentasi (layar penuh)">⛶ Presentasi</button>
-      <button class="btn icon" id="btnPrint" title="Cetak / simpan PDF">🖨</button>
+      <button class="btn" id="btnSync" title="Sinkronkan: ambil data terbaru dari spreadsheet"><span class="spin-ic">🔄</span> Sync</button>
     </div>
   </header>
 
@@ -557,6 +568,8 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
     </div>
   </div>
 </div>
+
+<button id="btnTop" class="btn-top" title="Kembali ke atas" aria-label="Kembali ke atas">↑</button>
 
 <div class="toast" id="toast"></div>
 
@@ -1275,7 +1288,7 @@ function renderNext30(){
     <div class="t-row"><span>Status saat ini</span><span style="color:${STATUS_COLOR[e.a.eff]}">${e.a.eff}</span></div>`; }); });
 }
 
-/* ================= THEME / PRESENT / PRINT ================= */
+/* ================= THEME / PRESENT / SYNC ================= */
 const root=document.documentElement;
 try{ const t=localStorage.getItem("irigasi-theme"); if(t) root.dataset.theme=t; }catch(e){}
 document.getElementById("btnTheme").addEventListener("click",()=>{
@@ -1288,7 +1301,41 @@ document.getElementById("btnPresent").addEventListener("click",()=>{
   else if(document.body.classList.contains("present")) root.requestFullscreen && root.requestFullscreen();
 });
 document.addEventListener("fullscreenchange",()=>{ if(!document.fullscreenElement) document.body.classList.remove("present"); });
-document.getElementById("btnPrint").addEventListener("click",()=>window.print());
+/* --- Sync: tarik data terbaru dari spreadsheet, render ulang semuanya --- */
+let SYNC_BUSY = false;
+function pad2(n){ return String(n).padStart(2,"0"); }
+async function runSync(){
+  if (SYNC_BUSY || EDIT_BUSY) return;
+  SYNC_BUSY = true;
+  const b = document.getElementById("btnSync");
+  if (b){ b.classList.add("busy"); b.disabled = true; }
+  toast("🔄 Menyinkronkan dengan spreadsheet…", "warn", 8000);
+  const d = await muatUlangData();
+  if (b){ b.classList.remove("busy"); b.disabled = false; }
+  SYNC_BUSY = false;
+  if (d && d.meta && d.meta.diambil){
+    const t = new Date(d.meta.diambil);
+    if (!isNaN(t.getTime())){
+      const jam = pad2(t.getHours())+":"+pad2(t.getMinutes())+":"+pad2(t.getSeconds());
+      if (b) b.title = "Sync terakhir: "+jam;
+      toast("✓ <b>Tersinkron</b> — data spreadsheet per pukul "+jam+" (waktu perangkat Anda).", "ok");
+    } else {
+      toast("✓ <b>Tersinkron</b> — data terbaru dari spreadsheet.", "ok");
+    }
+  }
+}
+document.getElementById("btnSync").addEventListener("click", runSync);
+
+/* --- Tombol scroll ke atas (muncul setelah scroll 420px) --- */
+(function(){
+  const bt = document.getElementById("btnTop");
+  if (!bt) return;
+  window.addEventListener("scroll", function(){
+    const y = window.scrollY || window.pageYOffset || 0;
+    if (y > 420) bt.classList.add("show"); else bt.classList.remove("show");
+  }, {passive:true});
+  bt.addEventListener("click", function(){ window.scrollTo({top:0, behavior:"smooth"}); });
+})();
 
 /* ================= RENDER ALL ================= */
 function renderAll(skipChips){
@@ -1407,14 +1454,18 @@ async function simpanPerubahan(no, perubahan){
   }
 }
 function muatUlangData(){
-  if (isGas()){
-    google.script.run.withSuccessHandler(boot)
-      .withFailureHandler(function(){ toast("Gagal memuat ulang data.","err"); })
-      .getDashboardData();
-  } else {
-    jsonpCall(API_URL,"",15000).then(boot)
-      .catch(function(){ toast("Gagal memuat ulang data (offline?).","err"); });
-  }
+  return new Promise(function(resolve){
+    if (isGas()){
+      google.script.run
+        .withSuccessHandler(function(d){ boot(d); resolve(d); })
+        .withFailureHandler(function(){ toast("Gagal memuat ulang data.","err"); resolve(null); })
+        .getDashboardData();
+    } else {
+      jsonpCall(API_URL,"",15000)
+        .then(function(d){ boot(d); resolve(d); })
+        .catch(function(){ toast("Gagal memuat ulang data (offline?).","err"); resolve(null); });
+    }
+  });
 }
 
 /* --- toggle mode edit --- */
