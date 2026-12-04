@@ -305,7 +305,7 @@ html[data-theme="light"] #tip{background:#fff; box-shadow:0 12px 30px rgba(15,23
 .pic-insights .ins b{color:var(--txt)}
 @media (max-width:860px){ .pic-row{grid-template-columns:1fr; gap:6px} .pic-dead{text-align:left} }
 @media (max-width:1100px){ .kpis{grid-template-columns:repeat(3,1fr)} .grid-2{grid-template-columns:1fr} }
-@media (max-width:640px){ .kpis{grid-template-columns:repeat(2,1fr)} .week-badge{align-items:flex-start} }
+@media (max-width:640px){ .kpis{grid-template-columns:repeat(2,1fr)} .week-badge{align-items:flex-start} .strip{gap:1px} .strip .wk span{font-size:8px} .strip-months div{font-size:8.5px; letter-spacing:.3px} }
 /* ============ TOMBOL EDIT PER BARIS ============ */
 .btn-edit{cursor:pointer; border:1px solid var(--line2); background:rgba(148,163,184,.08); color:var(--txt);
   border-radius:8px; padding:3px 9px; font-size:12.5px; line-height:1.4}
@@ -376,7 +376,7 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
       </div>
       <div>
         <h1>TIMELINE PERSIAPAN <em>IRIGASI 2027</em></h1>
-        <p>Periode November 2026 – Juni 2027 &nbsp;•&nbsp; 17 aktivitas &nbsp;•&nbsp; Dashboard progres realisasi</p>
+        <p>Periode November 2026 – Juni 2027 &nbsp;•&nbsp; <span id="hdrActs">17</span> aktivitas &nbsp;•&nbsp; Dashboard progres realisasi</p>
         <div class="pills">
           <span class="pill ok">✓ Irigasi 2026 selesai — musim hujan</span>
           <span class="pill focus">◎ Fokus: persiapan musim irigasi 2027</span>
@@ -589,7 +589,7 @@ const EMBEDDED = {
  "meta": {
   "judul": "TIMELINE PERSIAPAN IRIGASI 2027",
   "periode": "November 2026 - Juni 2027",
-  "snapshot": "2026-12-03",
+  "snapshot": "2026-12-04",
   "tanggal_acuan_lama": "2026-11-04"
  },
  "activities": [
@@ -601,6 +601,7 @@ const EMBEDDED = {
    "r_mulai": "2026-12-01",
    "r_selesai": "2026-12-19",
    "a_mulai": "2026-12-02",
+   "a_selesai": "2026-12-04",
    "status": "Berjalan",
    "prioritas": "Tinggi",
    "keterangan": ""
@@ -613,6 +614,7 @@ const EMBEDDED = {
    "r_mulai": "2026-12-01",
    "r_selesai": "2026-12-19",
    "a_mulai": null,
+   "a_selesai": null,
    "status": "Direncanakan",
    "prioritas": "Tinggi",
    "keterangan": ""
@@ -625,6 +627,7 @@ const EMBEDDED = {
    "r_mulai": "2026-12-21",
    "r_selesai": "2027-01-16",
    "a_mulai": null,
+   "a_selesai": null,
    "status": "Direncanakan",
    "prioritas": "Tinggi",
    "keterangan": ""
@@ -637,6 +640,7 @@ const EMBEDDED = {
    "r_mulai": "2026-11-20",
    "r_selesai": "2027-02-01",
    "a_mulai": "2026-11-20",
+   "a_selesai": "2026-12-04",
    "status": "Berjalan",
    "prioritas": "Sedang",
    "keterangan": ""
@@ -644,11 +648,12 @@ const EMBEDDED = {
   {
    "no": 10,
    "item": "UNIT",
-   "deskripsi": "Repair Flowmeter",
+   "deskripsi": "Repair Koyak",
    "pic": "Tim Mekanik",
    "r_mulai": "2027-01-01",
    "r_selesai": "2027-01-31",
    "a_mulai": null,
+   "a_selesai": null,
    "status": "Direncanakan",
    "prioritas": "Sedang",
    "keterangan": ""
@@ -661,6 +666,7 @@ const EMBEDDED = {
    "r_mulai": "2027-01-01",
    "r_selesai": "2027-01-31",
    "a_mulai": null,
+   "a_selesai": null,
    "status": "Direncanakan",
    "prioritas": "Sedang",
    "keterangan": ""
@@ -673,7 +679,8 @@ const EMBEDDED = {
    "r_mulai": "2026-12-03",
    "r_selesai": "2027-03-31",
    "a_mulai": "2026-12-03",
-   "status": "Direncanakan",
+   "a_selesai": "2026-12-04",
+   "status": "Tertunda",
    "prioritas": "Tinggi",
    "keterangan": ""
   },
@@ -685,6 +692,7 @@ const EMBEDDED = {
    "r_mulai": "2027-02-01",
    "r_selesai": "2027-02-28",
    "a_mulai": null,
+   "a_selesai": null,
    "status": "Direncanakan",
    "prioritas": "Tinggi",
    "keterangan": ""
@@ -697,6 +705,7 @@ const EMBEDDED = {
    "r_mulai": "2027-02-01",
    "r_selesai": "2027-02-28",
    "a_mulai": null,
+   "a_selesai": null,
    "status": "Direncanakan",
    "prioritas": "Tinggi",
    "keterangan": ""
@@ -709,6 +718,7 @@ const EMBEDDED = {
    "r_mulai": "2027-02-01",
    "r_selesai": "2027-03-01",
    "a_mulai": null,
+   "a_selesai": null,
    "status": "Direncanakan",
    "prioritas": "Sedang",
    "keterangan": ""
@@ -721,6 +731,7 @@ const EMBEDDED = {
    "r_mulai": "2027-03-01",
    "r_selesai": "2027-03-31",
    "a_mulai": null,
+   "a_selesai": null,
    "status": "Direncanakan",
    "prioritas": "Tinggi",
    "keterangan": ""
@@ -733,6 +744,7 @@ const EMBEDDED = {
    "r_mulai": "2027-03-01",
    "r_selesai": "2027-03-31",
    "a_mulai": null,
+   "a_selesai": null,
    "status": "Direncanakan",
    "prioritas": "Sedang",
    "keterangan": ""
@@ -745,6 +757,7 @@ const EMBEDDED = {
    "r_mulai": "2027-01-01",
    "r_selesai": "2027-03-01",
    "a_mulai": null,
+   "a_selesai": null,
    "status": "Direncanakan",
    "prioritas": "Sedang",
    "keterangan": ""
@@ -757,6 +770,7 @@ const EMBEDDED = {
    "r_mulai": "2026-12-16",
    "r_selesai": "2027-01-31",
    "a_mulai": null,
+   "a_selesai": null,
    "status": "Direncanakan",
    "prioritas": "Tinggi",
    "keterangan": ""
@@ -769,6 +783,7 @@ const EMBEDDED = {
    "r_mulai": "2027-01-11",
    "r_selesai": "2027-01-31",
    "a_mulai": null,
+   "a_selesai": null,
    "status": "Direncanakan",
    "prioritas": "Tinggi",
    "keterangan": ""
@@ -781,6 +796,7 @@ const EMBEDDED = {
    "r_mulai": "2026-11-30",
    "r_selesai": "2027-03-31",
    "a_mulai": "2026-11-30",
+   "a_selesai": "2026-12-04",
    "status": "Berjalan",
    "prioritas": "Tinggi",
    "keterangan": ""
@@ -793,6 +809,7 @@ const EMBEDDED = {
    "r_mulai": "2026-11-05",
    "r_selesai": "2027-03-31",
    "a_mulai": "2026-11-05",
+   "a_selesai": "2026-12-04",
    "status": "Direncanakan",
    "prioritas": "Tinggi",
    "keterangan": ""
@@ -817,6 +834,9 @@ const STATUS_ORDER = ["Selesai","Berjalan","Direncanakan","Tertunda"];
 const STATUS_COLOR = {Selesai:"#34d399",Berjalan:"#2dd4bf",Direncanakan:"#60a5fa",Tertunda:"#f87171"};
 const CAT_ORDER = ["UNIT","Tool Kit","TRANSPORT","Traktor","TRAINING","Spareparts Order"];
 const SLUG = s => s.replace(/[^A-Za-z]/g,"");
+function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function isoD(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function pdSafe(s){ s=String(s==null?"":s).trim(); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? pd(s) : null; }
 
 function pd(s){ const [y,m,d]=s.split("-").map(Number); return new Date(y,m-1,d); }
 function today(){ const n=new Date(); return new Date(n.getFullYear(),n.getMonth(),n.getDate()); }
@@ -847,23 +867,50 @@ function compute(){
   projDay = clamp(daysBetween(PROJ_START,TODAY)+1, 0, TOTAL_DAYS);
   timePassed = clamp((TODAY-PROJ_START)/86400000/TOTAL_DAYS, 0, 1);
   ACTS = RAW.activities.map(a=>{
-    const rM = pd(a.r_mulai), rS = pd(a.r_selesai);
-    const dur = daysBetween(rM,rS)+1;
-    const aM = a.a_mulai ? pd(a.a_mulai) : null;
-    const aS = a.a_selesai ? pd(a.a_selesai) : null;
-    let eff = a.status, prog = 0, flags = [];
-    if(a.status==="Selesai"){ prog = 1; }
-    else if(a.status==="Tertunda"){ prog = 0; flags.push("tertunda"); }
+    const flags = [];
+    /* status: normalisasi spasi/kapital; tak dikenal -> Direncanakan */
+    const rawSt = String(a.status==null?"":a.status).trim();
+    const stMatch = STATUS_ORDER.find(x=>x.toLowerCase()===rawSt.toLowerCase());
+    let eff = stMatch || "Direncanakan";
+    if(rawSt && !stMatch) flags.push("status-tak-dikenal");
+    /* tanggal: format rusak ditolak agar tidak ada NaN yang merusak render */
+    const rMraw = pdSafe(a.r_mulai), rSraw = pdSafe(a.r_selesai);
+    let rM = rMraw, rS = rSraw;
+    if(!rM || !rS || rS < rM){
+      flags.push("tanggal-rusak");
+      rM = rM || rS || PROJ_START;
+      rS = (rS && rS >= rM) ? rS : rM;
+    }
+    const dur = Math.max(1, daysBetween(rM,rS)+1);
+    const aM = pdSafe(a.a_mulai);
+    /* a_selesai hanya bermakna saat Selesai — sel rumus =TODAY() di spreadsheet dinetralkan */
+    const asRaw = pdSafe(a.a_selesai);
+    const aS = eff==="Selesai" ? (asRaw || aM) : null;
+    if(asRaw && eff!=="Selesai") flags.push("a-selesai-tak-valid");
+    let prog = 0;
+    if(eff==="Selesai"){ prog = 1; }
+    else if(eff==="Tertunda"){ prog = 0; flags.push("tertunda"); }
     else if(aM){
       prog = clamp((daysBetween(aM,TODAY)+1)/dur, 0, 0.99);
-      if(a.status==="Direncanakan"){ eff="Berjalan"; flags.push("status-belum-diperbarui"); }
+      if(eff==="Direncanakan"){ eff="Berjalan"; flags.push("status-belum-diperbarui"); }
       if(TODAY>rS && prog<1) flags.push("lewat-jadwal");
     } else {
       prog = 0;
-      if(TODAY>rM && a.status!=="Selesai") flags.push("terlambat-mulai");
+      if(TODAY>rM && eff!=="Selesai") flags.push("terlambat-mulai");
     }
-    return {...a, rM, rS, dur, aM, aS, eff, prog, flags};
+    /* prioritas: normalisasi; tak dikenal -> Sedang */
+    const rawPr = String(a.prioritas==null?"":a.prioritas).trim();
+    const prio = ["Tinggi","Sedang","Rendah"].indexOf(rawPr)>=0 ? rawPr : "Sedang";
+    if(rawPr && prio!==rawPr) flags.push("prioritas-tak-dikenal");
+    /* field string dikembalikan dalam bentuk ternormalisasi (modal & diff simpan konsisten) */
+    return {...a, rM, rS, dur, aM, aS, eff, prog, flags,
+            status: eff, prioritas: prio,
+            a_mulai: aM ? isoD(aM) : "",
+            a_selesai: aS ? isoD(aS) : ""};
   });
+  /* kategori dinamis: daftar baku + item unik dari data (kategori baru di spreadsheet tetap muncul) */
+  CATS = CAT_ORDER.slice();
+  ACTS.forEach(a=>{ const it=String(a.item==null?"":a.item).trim(); if(it && CATS.indexOf(it)<0) CATS.push(it); });
   const dupGroups = {};
   ACTS.forEach(a=>{ const k=[a.deskripsi,a.r_mulai,a.r_selesai,a.pic].join("|"); (dupGroups[k]=dupGroups[k]||[]).push(a.no); });
   DUPES = Object.values(dupGroups).filter(g=>g.length>1);
@@ -876,6 +923,7 @@ const progOf = list => state.method==="w" ? weightedProg(list) : avgProg(list);
 
 /* ================= STATE ================= */
 const state = { q:"", cats:new Set(), sts:new Set(), prios:new Set(), method:"w", sortKey:null, sortDir:1 };
+let CATS = CAT_ORDER.slice();
 function filtered(){
   return ACTS.filter(a=>{
     if(state.cats.size && !state.cats.has(a.item)) return false;
@@ -913,7 +961,8 @@ function moveTip(ev){
 }
 function hideTip(){ tip.style.opacity=0; }
 function bindTip(el,htmlFn){
-  el.addEventListener("mouseenter",e=>showTip(htmlFn(),e));
+  const get=typeof htmlFn==="function"?htmlFn:function(){ return htmlFn; };
+  el.addEventListener("mouseenter",e=>showTip(get(),e));
   el.addEventListener("mousemove",moveTip);
   el.addEventListener("mouseleave",hideTip);
 }
@@ -921,6 +970,7 @@ function bindTip(el,htmlFn){
 /* ================= HEADER ================= */
 function renderHeader(){
   document.getElementById("todayLabel").textContent = HARI[TODAY.getDay()]+", "+fmtD(TODAY);
+  const ha=document.getElementById("hdrActs"); if(ha) ha.textContent=ACTS.length;
   if(curWeek){
     document.getElementById("curWeekNum").textContent = curWeek.idx+1;
     document.getElementById("curWeekRange").textContent = fmtDr(curWeek.start,curWeek.end)+" • hari ke-"+(daysBetween(curWeek.start,TODAY)+1)+" dari "+(daysBetween(curWeek.start,curWeek.end)+1);
@@ -988,7 +1038,8 @@ function renderStrip(){
       ${curWeek&&w.idx===curWeek.idx?'<div class="t-row"><span>Posisi</span><span style="color:var(--teal)">◀ PEKAN INI</span></div>':""}`);
     el.addEventListener("click",()=>{ /* fokus ke pekan: scroll gantt */ 
       const pctL=(daysBetween(PROJ_START,w.start)/TOTAL_DAYS)*100;
-      document.querySelector(".gantt-scroll").scrollTo({left:Math.max(0,pctL/100*1080-300),behavior:"smooth"});
+      const gs=document.querySelector(".gantt-scroll");
+      if(gs && typeof gs.scrollTo==="function") gs.scrollTo({left:Math.max(0,pctL/100*1080-300),behavior:"smooth"});
     });
   });
 }
@@ -1018,7 +1069,7 @@ function renderGantt(){
     if(a.prog>0 && a.prog<1) bars+=`<div class="pct-tag" style="left:calc(${L(a.aM||a.rM)}% + ${W(a.aM||a.rM, a.eff==="Selesai"?a.rS:(TODAY<a.rS?TODAY:a.rS))}% + 6px)">${pct(a.prog,0)}</div>`;
     return `<div class="g-row" data-no="${a.no}">
       <div class="g-label"><span class="prio ${a.prioritas}"></span><span class="idx">${a.no}</span>
-        <span class="nm"><b>${a.deskripsi}</b><small>${a.item} • ${a.pic}</small></span></div>
+        <span class="nm"><b>${esc(a.deskripsi)}</b><small>${esc(a.item)} • ${esc(a.pic)}</small></span></div>
       <div class="g-track">${gridlines}${bars}</div>
     </div>`;
   }).join("");
@@ -1038,15 +1089,15 @@ function renderGantt(){
   /* tooltips */
   g.querySelectorAll(".g-row").forEach(r=>{
     const a = ACTS.find(x=>x.no===+r.dataset.no);
-    bindTip(r,`<b>${a.deskripsi}</b> <span style="color:var(--faint)">(#${a.no} • ${a.item})</span>
-      <div class="t-row"><span>PIC</span><span>${a.pic}</span></div>
+    bindTip(r,`<b>${esc(a.deskripsi)}</b> <span style="color:var(--faint)">(#${a.no} • ${esc(a.item)})</span>
+      <div class="t-row"><span>PIC</span><span>${esc(a.pic)}</span></div>
       <div class="t-row"><span>Rencana</span><span>${fmtDr(a.rM,a.rS)} (${a.dur} hari)</span></div>
       <div class="t-row"><span>Realisasi mulai</span><span>${a.aM?fmtD(a.aM):"—"}</span></div>
       ${a.aS?`<div class="t-row"><span>Realisasi selesai</span><span>${fmtD(a.aS)}</span></div>`:""}
       <div class="t-row"><span>Status</span><span style="color:${STATUS_COLOR[a.eff]}">${a.eff}</span></div>
-      <div class="t-row"><span>Prioritas</span><span>${a.prioritas}</span></div>
+      <div class="t-row"><span>Prioritas</span><span>${esc(a.prioritas)}</span></div>
       <div class="t-row"><span>% Realisasi</span><span style="color:var(--teal); font-weight:800">${pct(a.prog)}</span></div>
-      ${a.keterangan?`<div class="t-row"><span>Catatan</span><span>${a.keterangan}</span></div>`:""}`);
+      ${a.keterangan?`<div class="t-row"><span>Catatan</span><span>${esc(a.keterangan)}</span></div>`:""}`);
   });
   document.getElementById("ganttHint").innerHTML =
     `Batang biru = rencana • batang teal = realisasi sampai <b style="color:var(--teal)">hari ini (${fmtD(TODAY)})</b>` +
@@ -1060,12 +1111,12 @@ function renderCats(){
   const el=document.getElementById("cats");
   document.getElementById("catMethodHint").textContent =
     "metode: "+(state.method==="w"?"berbobot durasi":"rata-rata")+" — klik kategori untuk memfilter";
-  el.innerHTML = CAT_ORDER.map(cat=>{
+  el.innerHTML = CATS.map(cat=>{
     const sub=list.filter(a=>a.item===cat);
     const all=ACTS.filter(a=>a.item===cat);
     const p=progOf(sub), on=state.cats.has(cat);
-    return `<div class="cat-row ${on?"active":""}" data-cat="${cat}">
-      <div class="cat-name">${cat}<small>${all.length} aktivitas</small></div>
+    return `<div class="cat-row ${on?"active":""}" data-cat="${esc(cat)}">
+      <div class="cat-name">${esc(cat)}<small>${all.length} aktivitas</small></div>
       <div class="cat-track"><i data-w="${Math.round(p*100)}"></i></div>
       <div class="cat-val"><b>${pct(p)}</b> • ${sub.length} akt</div>
     </div>`;
@@ -1074,7 +1125,7 @@ function renderCats(){
     r.addEventListener("click",()=>{ toggleSet(state.cats, r.dataset.cat); renderAll(); });
     bindTip(r,()=>{
       const cat=r.dataset.cat, sub=list.filter(a=>a.item===cat);
-      return `<b>${cat}</b><div class="t-row"><span>Aktivitas</span><span>${sub.length}</span></div>
+      return `<b>${esc(cat)}</b><div class="t-row"><span>Aktivitas</span><span>${sub.length}</span></div>
       <div class="t-row"><span>Progres (filter aktif)</span><span>${pct(progOf(sub))}</span></div>
       <div class="t-row"><span>Berjalan</span><span>${sub.filter(a=>a.eff==="Berjalan").length}</span></div>
       <div class="t-row"><span>Selesai</span><span>${sub.filter(a=>a.eff==="Selesai").length}</span></div>`;
@@ -1175,8 +1226,8 @@ function renderPics(){
     if(r.late) dead='<span class="late">⚠ '+r.late+' lewat jadwal</span>';
     else if(r.nextD) dead='tenggat <b>'+r.nextD.getDate()+' '+BULAN[r.nextD.getMonth()]+'</b><br><small>H-'+daysBetween(TODAY,r.nextD)+'</small>';
     else dead='<span style="color:var(--green)">✓ semua selesai</span>';
-    return '<div class="pic-row" data-pic="'+r.pic.replace(/"/g,"&quot;")+'">'+
-      '<div class="pic-name"><b>'+r.pic+'</b><small>'+r.n+' aktivitas • '+pct(r.share,0)+' dari total</small></div>'+
+    return '<div class="pic-row" data-pic="'+esc(r.pic)+'">'+
+      '<div class="pic-name"><b>'+esc(r.pic)+'</b><small>'+r.n+' aktivitas • '+pct(r.share,0)+' dari total</small></div>'+
       '<div class="pic-stack" style="width:'+barW+'%">'+segs+'</div>'+
       '<div class="pic-prog"><div class="prog-track"><i class="'+(pw>=100?"full":"")+'" data-w="'+pw+'"></i></div><span class="prog-num">'+pct(r.prog,0)+'</span></div>'+
       '<div class="pic-dead">'+dead+'</div></div>';
@@ -1185,8 +1236,8 @@ function renderPics(){
   wrap.querySelectorAll(".pic-row").forEach(function(row){
     const r=rows.find(x=>x.pic===row.dataset.pic);
     bindTip(row,function(){
-      const items=r.list.slice().sort(function(a,b){return a.no-b.no;}).map(a=>'<div class="t-row"><span>#'+a.no+' '+a.deskripsi+'</span><span>'+a.eff+' • '+pct(a.prog,0)+'</span></div>').join("");
-      return '<b>'+r.pic+'</b> — '+r.n+' aktivitas'+
+      const items=r.list.slice().sort(function(a,b){return a.no-b.no;}).map(a=>'<div class="t-row"><span>#'+a.no+' '+esc(a.deskripsi)+'</span><span>'+a.eff+' • '+pct(a.prog,0)+'</span></div>').join("");
+      return '<b>'+esc(r.pic)+'</b> — '+r.n+' aktivitas'+
         '<div style="max-height:240px;overflow:auto;margin-top:4px">'+items+'</div>'+
         '<div class="t-row" style="margin-top:4px"><span>Progres ('+(state.method==="w"?"bobot durasi":"rata-rata")+')</span><span><b>'+pct(r.prog)+'</b></span></div>'+
         (r.late?'<div class="t-row"><span style="color:var(--red)">Lewat jadwal rencana</span><span>'+r.late+' aktivitas</span></div>':"");
@@ -1201,9 +1252,9 @@ function renderPics(){
   const lateR=rows.slice().sort((a,b)=>b.late-a.late)[0];
   const overall=progOf(filtered());
   const H=[];
-  H.push('<div class="ins">📌<span><b>'+top.pic+'</b> memikul beban terbesar — '+top.n+' dari '+tot+' aktivitas ('+pct(top.share,0)+').'+(top.share>=0.3?' Konsentrasi tinggi: siapkan cadangan bila PIC ini overloaded.':'')+'</span></div>');
-  if(slow) H.push('<div class="ins">🐢<span>Progres terendah di antara yang belum selesai: <b>'+slow.pic+'</b> ('+pct(slow.prog)+') — '+(slow.prog<timePassed?'di bawah lintasan waktu; ':'')+pct(timePassed,0)+' periode proyek telah berlalu).</span></div>');
-  if(lateR && lateR.late) H.push('<div class="ins">⚠️<span><b>'+lateR.pic+'</b> punya '+lateR.late+' aktivitas lewat jadwal rencana — perlu percepatan atau pembaruan status di spreadsheet.</span></div>');
+  H.push('<div class="ins">📌<span><b>'+esc(top.pic)+'</b> memikul beban terbesar — '+top.n+' dari '+tot+' aktivitas ('+pct(top.share,0)+').'+(top.share>=0.3?' Konsentrasi tinggi: siapkan cadangan bila PIC ini overloaded.':'')+'</span></div>');
+  if(slow) H.push('<div class="ins">🐢<span>Progres terendah di antara yang belum selesai: <b>'+esc(slow.pic)+'</b> ('+pct(slow.prog)+') — '+(slow.prog<timePassed?'di bawah lintasan waktu; ':'')+pct(timePassed,0)+' periode proyek telah berlalu).</span></div>');
+  if(lateR && lateR.late) H.push('<div class="ins">⚠️<span><b>'+esc(lateR.pic)+'</b> punya '+lateR.late+' aktivitas lewat jadwal rencana — perlu percepatan atau pembaruan status di spreadsheet.</span></div>');
   else H.push('<div class="ins">✅<span>Tidak ada aktivitas yang lewat jadwal rencana pada filter saat ini.</span></div>');
   H.push('<div class="ins">📈<span>Keseluruhan: progres <b>'+pct(overall)+'</b> ('+(state.method==="w"?"bobot durasi":"rata-rata")+'), '+doneAll+' dari '+rows.length+' PIC sudah menuntaskan seluruh tugasnya.</span></div>');
   ins.innerHTML=H.join("");
@@ -1229,9 +1280,9 @@ function renderTable(){
   tb.innerHTML=list.map(a=>`
     <tr data-no="${a.no}">
       <td class="no">${a.no}</td>
-      <td><div class="act-name">${a.deskripsi}</div>
-        <div class="act-sub"><span class="tag ${tagClass(a.item)}">${a.item}</span></div></td>
-      <td class="pic">${a.pic}</td>
+      <td><div class="act-name">${esc(a.deskripsi)}</div>
+        <div class="act-sub"><span class="tag ${tagClass(a.item)}">${esc(a.item)}</span></div></td>
+      <td class="pic">${esc(a.pic)}</td>
       <td class="dates">${fmtD(a.rM)}</td>
       <td class="dates">${fmtD(a.rS)} <small>(${a.dur} hari)</small></td>
       <td class="dates">${a.dur} hr</td>
@@ -1241,7 +1292,7 @@ function renderTable(){
         <div class="prog-track"><i class="${a.prog>=1?"full":""}" data-w="${Math.round(a.prog*100)}"></i></div>
         <span class="prog-num" style="color:${a.prog>=1?"var(--green)":a.prog>0?"var(--teal)":"var(--faint)"}">${pct(a.prog,0)}</span></div></td>
       <td><span class="badge b-${a.eff.toLowerCase()}">${a.eff==="Selesai"?"✓ ":a.eff==="Berjalan"?"▶ ":a.eff==="Tertunda"?"■ ":"○ "}${a.eff}</span></td>
-      <td><span class="pill-prio p-${a.prioritas}">● ${a.prioritas}</span></td>
+      <td><span class="pill-prio p-${esc(a.prioritas)}">● ${esc(a.prioritas)}</span></td>
       <td>${condBadge(a)}</td>
       <td class="aksi-td"><button class="btn-edit" data-no="${a.no}" title="Edit aktivitas #${a.no} — langsung ke spreadsheet">✏️</button></td>
     </tr>`).join("");
@@ -1260,7 +1311,7 @@ document.querySelectorAll("thead th.sortable").forEach(th=>{
 function toggleSet(set,v){ set.has(v)?set.delete(v):set.add(v); }
 function renderChips(){
   const catBox=document.getElementById("catChips");
-  catBox.innerHTML=CAT_ORDER.map(c=>`<span class="chip ${state.cats.has(c)?"on":""}" data-t="cats" data-v="${c}">${c}</span>`).join("");
+  catBox.innerHTML=CATS.map(c=>`<span class="chip ${state.cats.has(c)?"on":""}" data-t="cats" data-v="${esc(c)}">${esc(c)}</span>`).join("");
   const stsBox=document.getElementById("stsChips");
   stsBox.innerHTML=STATUS_ORDER.map(s=>`<span class="chip c-sts-${s.toLowerCase()} ${state.sts.has(s)?"on":""}" data-t="sts" data-v="${s}">${s}</span>`).join("");
   const pBox=document.getElementById("prioChips");
@@ -1278,9 +1329,11 @@ document.getElementById("q").addEventListener("input",e=>{ state.q=e.target.valu
    2) pembersih saat load + sapuan telat (browser kadang mengisi SETELAH load);
    3) penjaga 15 detik: teks suntikan yang tidak cocok dengan state aplikasi dihapus. */
 function bersihkanKolomCari(){
-  state.q = "";
   const q = document.getElementById("q");
-  if (q && q.value !== "") q.value = "";
+  if (!q) return;
+  if (document.activeElement === q) return;   /* jangan sapu saat user sedang mengetik */
+  state.q = "";
+  if (q.value !== "") q.value = "";
   renderTable();
 }
 function syncKolomCari(){ const q=document.getElementById("q"); if(q && q.value!==state.q) q.value=state.q; }
@@ -1317,16 +1370,22 @@ function renderInsights(){
   const ins=[];
   DUPES.forEach(g=>{
     const a=ACTS.find(x=>x.no===g[0]);
-    ins.push({cls:"err",ic:"⧉",t:`Entri duplikat: “${a.deskripsi}” tercatat ${g.length}× (No. ${g.join(" & ")}).`,s:"Kemungkinan salah salin — pastikan mana yang valid, lalu hapus satu agar total aktivitas & progres akurat."});
+    ins.push({cls:"err",ic:"⧉",t:`Entri duplikat: “${esc(a.deskripsi)}” tercatat ${g.length}× (No. ${g.join(" & ")}).`,s:"Kemungkinan salah salin — pastikan mana yang valid, lalu hapus satu agar total aktivitas & progres akurat."});
   });
   ACTS.filter(a=>a.flags.includes("terlambat-mulai")).forEach(a=>{
-    ins.push({cls:"err",ic:"⏰",t:`“${a.deskripsi}” belum dimulai padahal rencana mulai ${fmtD(a.rM)} — telat ${daysBetween(a.rM,TODAY)} hari.`,s:"Segera putuskan: majukan mulai, geser jadwal, atau tandai Tertunda dengan alasan."});
+    ins.push({cls:"err",ic:"⏰",t:`“${esc(a.deskripsi)}” belum dimulai padahal rencana mulai ${fmtD(a.rM)} — telat ${daysBetween(a.rM,TODAY)} hari.`,s:"Segera putuskan: majukan mulai, geser jadwal, atau tandai Tertunda dengan alasan."});
   });
   ACTS.filter(a=>a.flags.includes("status-belum-diperbarui")).forEach(a=>{
-    ins.push({cls:"warn",ic:"⟳",t:`“${a.deskripsi}” sudah realisasi mulai ${fmtD(a.aM)} tetapi status masih “Direncanakan”.`,s:"Perbarui status menjadi “Berjalan” — lewat spreadsheet atau klik ✏️ pada barisnya di dashboard. Dashboard sudah menghitungnya sebagai berjalan."});
+    ins.push({cls:"warn",ic:"⟳",t:`“${esc(a.deskripsi)}” sudah realisasi mulai ${fmtD(a.aM)} tetapi status masih “Direncanakan”.`,s:"Perbarui status menjadi “Berjalan” — lewat spreadsheet atau klik ✏️ pada barisnya di dashboard. Dashboard sudah menghitungnya sebagai berjalan."});
   });
   const doneSoon = ACTS.filter(a=>a.eff!=="Selesai" && a.rS>=TODAY && daysBetween(TODAY,a.rS)<=30);
-  if(doneSoon.length) ins.push({cls:"info",ic:"🎯",t:`${doneSoon.length} aktivitas akan melewati jadwal selesainya dalam 30 hari ke depan.`,s:"Pantau dekat: "+doneSoon.sort((x,y)=>x.rS-y.rS).slice(0,3).map(a=>a.deskripsi+" ("+fmtDs(a.rS)+")").join(", ")+"."});
+  if(doneSoon.length) ins.push({cls:"info",ic:"🎯",t:`${doneSoon.length} aktivitas akan melewati jadwal selesainya dalam 30 hari ke depan.`,s:"Pantau dekat: "+doneSoon.sort((x,y)=>x.rS-y.rS).slice(0,3).map(a=>esc(a.deskripsi)+" ("+fmtDs(a.rS)+")").join(", ")+"."});
+  const nAs = ACTS.filter(a=>a.flags.includes("a-selesai-tak-valid")).length;
+  if(nAs) ins.push({cls:"warn",ic:"🧹",t:`${nAs} baris punya "Realisasi Selesai" terisi padahal statusnya belum Selesai.`,s:"Kolom itu di spreadsheet berisi rumus =TODAY() sehingga selalu terisi. Dashboard mengabaikannya dan menghitung progres dari tanggal aktual — hapus isinya di spreadsheet bila ingin bersih."});
+  const nRusak = ACTS.filter(a=>a.flags.includes("tanggal-rusak")).length;
+  if(nRusak) ins.push({cls:"err",ic:"🗓",t:`${nRusak} baris punya tanggal rencana kosong/rusak/terbalik — ditampilkan dengan batang minimal agar layout tidak pecah.`,s:"Perbaiki tanggal di spreadsheet agar durasi & progres terhitung benar."});
+  const nSt = ACTS.filter(a=>a.flags.includes("status-tak-dikenal")).length;
+  if(nSt) ins.push({cls:"warn",ic:"🏷",t:`${nSt} nilai status di luar Selesai/Berjalan/Direncanakan/Tertunda — diperlakukan sebagai Direncanakan.`,s:"Periksa ejaan status di spreadsheet (gunakan dropdown)."});
   ins.push({cls:"info",ic:"🔧",t:"Perbaikan rumus diterapkan: kolom % Rencana dihapus.",s:"% Realisasi lama selalu 100% karena kolom “Realisasi Selesai” terisi rumus =TODAY() yang dianggap tanda selesai. Sekarang progres dihitung proporsional waktu sejak realisasi mulai (maks 99% selama belum Selesai), dan “Tanggal acuan” tidak lagi dipakai."});
   ins.push({cls:"good",ic:"✓",t:`${ACTS.filter(a=>a.aM).length} aktivitas sudah benar-benar berjalan di lapangan.`,s:"Irigasi 2026 telah selesai (musim hujan); seluruh pekerjaan adalah persiapan menuju musim irigasi 2027."});
   document.getElementById("insights").innerHTML=ins.map(i=>`
@@ -1348,11 +1407,11 @@ function renderNext30(){
     const h=daysBetween(TODAY,e.d);
     return `<div class="n30">
       <div class="cd"><b>${h===0?"H-0":"H-"+h}</b><small>${e.type==="MULAI"?"mulai":"tenggat"}</small></div>
-      <div class="n30-main"><b>${e.a.deskripsi}</b><small>${fmtD(e.d)} • ${e.a.item} • ${e.a.pic}</small></div>
+      <div class="n30-main"><b>${esc(e.a.deskripsi)}</b><small>${fmtD(e.d)} • ${esc(e.a.item)} • ${esc(e.a.pic)}</small></div>
       <span class="ev ${e.type==="MULAI"?"ev-start":"ev-end"}">${e.type}</span>
     </div>`;
   }).join("");
-  el.querySelectorAll(".n30").forEach((row,i)=>{ bindTip(row,()=>{ const e=evs[i]; return `<b>${e.a.deskripsi}</b>
+  el.querySelectorAll(".n30").forEach((row,i)=>{ bindTip(row,()=>{ const e=evs[i]; return `<b>${esc(e.a.deskripsi)}</b>
     <div class="t-row"><span>${e.type==="MULAI"?"Rencana mulai":"Rencana selesai"}</span><span>${fmtD(e.d)}</span></div>
     <div class="t-row"><span>Status saat ini</span><span style="color:${STATUS_COLOR[e.a.eff]}">${e.a.eff}</span></div>`; }); });
 }
@@ -1514,7 +1573,7 @@ async function simpanPerubahan(no, perubahan){
       else { galat = res || {pesan:"Gagal menyimpan."}; break; }
     }
   } finally { EDIT_BUSY = false; }
-  if (galat && galat.err!=="batal") toast("⛔ <b>Gagal menyimpan</b> — "+(galat.pesan||"coba lagi."), "err", 6000);
+  if (galat && galat.err!=="batal") toast("⛔ <b>Gagal menyimpan</b> — "+esc(galat.pesan||"coba lagi."), "err", 6000);
   if (sukses){
     toast("✓ <b>Tersimpan ke spreadsheet</b>"+(sukses>1?" ("+sukses+" perubahan)":"")+" — memuat ulang data…","ok");
     muatUlangData();
@@ -1550,7 +1609,7 @@ let MODAL_NO = null;
 function bukaModal(a){
   MODAL_NO = a.no;
   document.getElementById("emTitle").textContent = "Edit Aktivitas #"+a.no;
-  document.getElementById("emSub").innerHTML = "<b>"+a.deskripsi+"</b> • "+a.item+" — perubahan langsung tertulis ke spreadsheet (semua rumus progres ikut ter-update).";
+  document.getElementById("emSub").innerHTML = "<b>"+esc(a.deskripsi)+"</b> • "+esc(a.item)+" — perubahan langsung tertulis ke spreadsheet (semua rumus progres ikut ter-update).";
   document.getElementById("f_pic").value = a.pic||"";
   document.getElementById("f_r_mulai").value = a.r_mulai||"";
   document.getElementById("f_r_selesai").value = a.r_selesai||"";
@@ -1602,7 +1661,7 @@ function boot(data){
   renderInsights(); renderNext30(); renderChips(); renderAll(true);
   const f = document.querySelector("footer");
   if(f && RAW !== EMBEDDED && RAW.meta && RAW.meta.diambil){
-    f.innerHTML = "Data dibaca langsung dari spreadsheet <b>"+(RAW.meta.sumber||"")+"</b> saat dashboard dibuka ("+fmtD(TODAY)+")."+ 
+    f.innerHTML = "Data dibaca langsung dari spreadsheet <b>"+esc(RAW.meta.sumber||"")+"</b> saat dashboard dibuka ("+fmtD(TODAY)+")."+ 
       "<br>Progres realisasi, pekan berjalan, dan garis “hari ini” dihitung otomatis dari tanggal saat dashboard dibuka."+
       "<br>Ubah progres kapan saja: klik tombol ✏️ pada baris aktivitas — tersimpan langsung ke spreadsheet.";
   }
