@@ -163,6 +163,7 @@ function readActivities_(sh) {
       r_mulai: toIso_(g(row, 'RENCANA MULAI')),
       r_selesai: toIso_(g(row, 'RENCANA SELESAI')),
       a_mulai: toIso_(g(row, 'REALISASI MULAI')),
+      a_selesai: toIso_(g(row, 'REALISASI SELESAI')),
       status: String(g(row, 'STATUS') || 'Direncanakan').trim() || 'Direncanakan',
       prioritas: String(g(row, 'PRIORITAS') || 'Sedang').trim() || 'Sedang',
       keterangan: g(row, 'KETERANGAN') ? String(g(row, 'KETERANGAN')).trim() : ''
@@ -182,11 +183,187 @@ function onOpen() {
       .addItem('🩺 Perbaiki Dashboard (sekali klik)', 'perbaikiDashboard')
       .addSeparator()
       .addItem('📊 Buka Dashboard (sidebar)', 'tampilkanDashboard')
+      .addItem('🔑 PIN edit web (ubah/cabut)', 'aturPinWeb')
       .addItem('📄 Panduan pemasangan & web app', 'tampilkanPanduan')
       .addToUi();
   } catch (e) {
     // di luar konteks spreadsheet menu tidak tersedia
   }
+}
+
+/* ------------------------------------------------------------------ */
+/*  EDIT WEB — UBAH PROGRES LANGSUNG DARI DASHBOARD                   */
+/* ------------------------------------------------------------------ */
+
+const PROPERTY_PIN = 'irigasi2027_edit_pinhash_v1';
+
+const EDIT_FIELDS = {
+  pic:        { header: 'PIC',               tipe: 'teks',    max: 100 },
+  prioritas:  { header: 'PRIORITAS',         tipe: 'pilihan', opsi: ['Tinggi', 'Sedang', 'Rendah'] },
+  status:     { header: 'STATUS',            tipe: 'pilihan', opsi: ['Direncanakan', 'Berjalan', 'Selesai', 'Tertunda'] },
+  r_mulai:    { header: 'RENCANA MULAI',     tipe: 'tanggal' },
+  r_selesai:  { header: 'RENCANA SELESAI',   tipe: 'tanggal' },
+  a_mulai:    { header: 'REALISASI MULAI',   tipe: 'tanggal' },
+  a_selesai:  { header: 'REALISASI SELESAI', tipe: 'tanggal' },
+  keterangan: { header: 'KETERANGAN',        tipe: 'teks',    max: 300 }
+};
+
+function sha256Hex_(s) {
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8);
+  return bytes.map(function (b) { return ('0' + (b & 0xFF).toString(16)).slice(-2); }).join('');
+}
+
+/** Validasi "yyyy-MM-dd" -> Date lokal, atau null bila tidak valid. */
+function parseTanggal_(s) {
+  const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(s).trim());
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (d.getFullYear() !== Number(m[1]) || d.getMonth() !== Number(m[2]) - 1 || d.getDate() !== Number(m[3])) return null;
+  return d;
+}
+
+/**
+ * Inti penulisan: ubah SATU field milik SATU aktivitas (dicari lewat kolom NO).
+ * Semua rumus turunan di sheet (DURASI, % REALISASI, grid pekan R/A/T, KPI,
+ * ringkasan, grafik) ikut ter-update otomatis karena berbasis formula.
+ * Dipakai oleh google.script.run (Dashboard.html) dan doGet ?action=update (JSONP).
+ * Balasan: {ok:true, pesan, perubahan:[{field,nilai}]} atau {ok:false, err, pesan}.
+ */
+function simpanEditWeb(no, field, nilai, pin) {
+  try {
+    const def = EDIT_FIELDS[String(field)];
+    if (!def) return { ok: false, err: 'validasi', pesan: 'Field tidak dapat diubah: ' + field };
+    nilai = (nilai === null || nilai === undefined) ? '' : String(nilai);
+
+    /* ---------- PIN ---------- */
+    const props = PropertiesService.getScriptProperties();
+    const hashTersimpan = props.getProperty(PROPERTY_PIN);
+    pin = String(pin || '');
+    if (!hashTersimpan) {
+      if (pin.length < 4) return { ok: false, err: 'pin', pesan: 'PIN edit web belum diset — masukkan PIN minimal 4 karakter; PIN pertama yang valid akan menjadi PIN resmi.' };
+      props.setProperty(PROPERTY_PIN, sha256Hex_(pin));
+    } else if (sha256Hex_(pin) !== hashTersimpan) {
+      return { ok: false, err: 'pin', pesan: 'PIN edit web salah.' };
+    }
+
+    /* ---------- validasi nilai ---------- */
+    if (def.tipe === 'pilihan' && def.opsi.indexOf(nilai) < 0)
+      return { ok: false, err: 'validasi', pesan: 'Nilai tidak valid untuk kolom ' + def.header + '.' };
+    if (def.tipe === 'teks' && nilai.length > (def.max || 200))
+      return { ok: false, err: 'validasi', pesan: def.header + ': maksimal ' + (def.max || 200) + ' karakter.' };
+    let tglBaru = null;
+    if (def.tipe === 'tanggal') {
+      if (nilai === '') tglBaru = '';
+      else {
+        tglBaru = parseTanggal_(nilai);
+        if (!tglBaru) return { ok: false, err: 'validasi', pesan: 'Tanggal tidak valid untuk ' + def.header + ' (format YYYY-MM-DD).' };
+      }
+    }
+
+    /* ---------- locate baris ---------- */
+    const sh = getSheet_();
+    const hr = findHeaderRow_(sh);
+    if (!hr) return { ok: false, err: 'internal', pesan: 'Baris header (sel "DESKRIPSI") tidak ditemukan.' };
+    const hm = headerMap_(sh, hr);
+    if (!hm[def.header]) return { ok: false, err: 'internal', pesan: 'Kolom "' + def.header + '" tidak ada di sheet — jalankan menu 🩺 Perbaiki Dashboard.' };
+    const nNo = Number(no);
+    if (!nNo || nNo < 1) return { ok: false, err: 'validasi', pesan: 'Nomor aktivitas tidak valid.' };
+    const cNo = hm['NO'] || 1;
+    const lastR = findLastDataRow_(sh, hr, hm['DESKRIPSI'] || 3);
+    if (lastR <= hr) return { ok: false, err: 'internal', pesan: 'Tidak ada baris aktivitas.' };
+    const noVals = sh.getRange(hr + 1, cNo, lastR - hr, 1).getValues();
+    let rowIdx = -1;
+    for (let i = 0; i < noVals.length; i++) {
+      if (Number(noVals[i][0]) === nNo) { rowIdx = hr + 1 + i; break; }
+    }
+    if (rowIdx < 0) return { ok: false, err: 'tidak-ditemukan', pesan: 'Aktivitas No. ' + no + ' tidak ditemukan di sheet.' };
+
+    /* ---------- cek kewajaran tanggal (pasangan mulai/selesai) ---------- */
+    if (def.tipe === 'tanggal' && nilai !== '') {
+      const pasang = { r_mulai: 'r_selesai', r_selesai: 'r_mulai', a_mulai: 'a_selesai', a_selesai: 'a_mulai' }[field];
+      const colPasang = hm[EDIT_FIELDS[pasang].header];
+      if (colPasang) {
+        const lawan = toIso_(sh.getRange(rowIdx, colPasang).getValue());
+        if (lawan && ((field === 'r_mulai' || field === 'a_mulai') ? nilai > lawan : nilai < lawan))
+          return { ok: false, err: 'validasi', pesan: 'Tanggal tidak konsisten: ' + def.header + ' (' + nilai + ') bertentangan dengan ' + EDIT_FIELDS[pasang].header + ' (' + lawan + ').' };
+      }
+    }
+
+    /* ---------- tulis (dengan lock anti-balapan) ---------- */
+    const lock = LockService.getScriptLock();
+    try { lock.waitLock(8000); }
+    catch (lk) { return { ok: false, err: 'sibuk', pesan: 'Sheet sedang disimpan pengguna lain — coba lagi beberapa saat.' }; }
+    try {
+      const perubahan = [];
+      const catatan = [];
+      const stLama = hm['STATUS'] ? String(sh.getRange(rowIdx, hm['STATUS']).getValue()).trim() : '';
+
+      const tulis = function (colNo, val, fNama, tampil) {
+        sh.getRange(rowIdx, colNo).setValue(val);
+        perubahan.push({ field: fNama, nilai: (tampil === '' || tampil === null) ? '(kosong)' : tampil });
+      };
+
+      tulis(hm[def.header], tglBaru === null ? nilai : tglBaru, field, nilai);
+
+      /* efek samping agar sheet tetap konsisten */
+      if (field === 'status') {
+        if (nilai === 'Selesai' && hm['REALISASI SELESAI']) {
+          const as = sh.getRange(rowIdx, hm['REALISASI SELESAI']).getValue();
+          if (as === '' || as === null) {
+            const hariIni = new Date();
+            tulis(hm['REALISASI SELESAI'], hariIni, 'a_selesai', Utilities.formatDate(hariIni, tz_(), 'dd/MM/yyyy'));
+            catatan.push('Realisasi Selesai diisi tanggal hari ini (otomatis).');
+          }
+        } else if (stLama === 'Selesai' && hm['REALISASI SELESAI']) {
+          const as = sh.getRange(rowIdx, hm['REALISASI SELESAI']).getValue();
+          if (as !== '' && as !== null) {
+            sh.getRange(rowIdx, hm['REALISASI SELESAI']).clearContent();
+            perubahan.push({ field: 'a_selesai', nilai: '(dikosongkan)' });
+            catatan.push('Realisasi Selesai dikosongkan karena status bukan lagi "Selesai".');
+          }
+        }
+      }
+      if (field === 'a_mulai' && nilai !== '' && hm['STATUS'] && stLama === 'Direncanakan') {
+        tulis(hm['STATUS'], 'Berjalan', 'status', 'Berjalan');
+        catatan.push('Status otomatis menjadi "Berjalan" (realisasi mulai terisi).');
+      }
+
+      SpreadsheetApp.flush();
+      return {
+        ok: true,
+        pesan: 'Tersimpan ke spreadsheet.' + (catatan.length ? ' ' + catatan.join(' ') : ''),
+        perubahan: perubahan
+      };
+    } finally {
+      lock.releaseLock();
+    }
+  } catch (err) {
+    return { ok: false, err: 'internal', pesan: String((err && err.message) || err) };
+  }
+}
+
+/** Menu: buat / ganti / cabut PIN edit web. */
+function aturPinWeb() {
+  const ui = SpreadsheetApp.getUi();
+  const props = PropertiesService.getScriptProperties();
+  const ada = !!props.getProperty(PROPERTY_PIN);
+  const res = ui.prompt(
+    '🔑 PIN Edit Web',
+    (ada ? 'PIN edit web saat ini AKTIF.' : 'PIN edit web belum diset — PIN pertama akan dibuat otomatis oleh orang yang pertama kali menyimpan edit dari dashboard.') + '\n\n' +
+    'Ketik PIN BARU (minimal 4 karakter) untuk membuat/mengganti PIN.\n' +
+    'Ketik HAPUS untuk mencabut PIN (semua simpanan dari dashboard akan diminta PIN baru).',
+    ui.ButtonSet.OK_CANCEL
+  );
+  if (res.getSelectedButton() !== ui.Button.OK) return;
+  const v = String(res.getResponseText() || '').trim();
+  if (v.toUpperCase() === 'HAPUS') {
+    props.deleteProperty(PROPERTY_PIN);
+    ui.alert('PIN dicabut. Simpanan berikutnya dari dashboard akan membuat PIN baru (orang pertama yang menyimpan).');
+    return;
+  }
+  if (v.length < 4) { ui.alert('PIN minimal 4 karakter — PIN tidak diubah.'); return; }
+  props.setProperty(PROPERTY_PIN, sha256Hex_(v));
+  ui.alert('✅ PIN edit web diperbarui.\nGunakan PIN baru tersebut saat menyimpan edit dari dashboard/web app. PIN lama tidak berlaku lagi.');
 }
 
 function tampilkanDashboard() {
@@ -204,6 +381,7 @@ function tampilkanPanduan() {
     '<ol style="margin:0 0 12px 18px;padding:0">',
     '  <li style="margin-bottom:6px"><b>🩺 Perbaiki Dashboard</b> — jalankan SEKALI per sheet. Menghapus kolom % Rencana &amp; Deviasi, memperbaiki rumus % Realisasi (tidak lagi 100% saat berjalan), menambahkan KPI <b>Pekan Berjalan</b>, warna otomatis, dan grafik baru.</li>',
     '  <li style="margin-bottom:6px"><b>📊 Buka Dashboard</b> — dashboard interaktif di sidebar: pekan berjalan ke-N dari 32, progres per aktivitas, status, 30 hari ke depan, dsb. Data selalu live dari sheet.</li>',
+    '  <li style="margin-bottom:6px"><b>🔑 PIN edit web</b> — kelola PIN untuk mode ✏️ Edit di dashboard (ubah status/tanggal/PIC langsung dari web, tersimpan ke sheet).</li>',
     '</ol>',
     '<p style="margin:0 0 6px"><b>Link dashboard layar penuh (untuk presentasi):</b></p>',
     '<ol style="margin:0 0 12px 18px;padding:0">',
@@ -222,16 +400,25 @@ function tampilkanPanduan() {
 
 /**
  * Menyajikan dashboard penuh sebagai Web App.
- * Mode API: bila dibuka dengan parameter ?callback=namaFungsi, doGet membalas
- * data dashboard sebagai JSONP (untuk PWA/hosting eksternal yang butuh data
- * live lintas domain — melewati batas CORS dengan cara aman via <script>).
+ * Mode API (untuk PWA/hosting eksternal — melewati batas CORS via <script>):
+ *   ?callback=nama  -> JSONP data dashboard
+ *   ?callback=nama&action=update&no=..&field=..&value=..&pin=..
+ *                    -> JSONP hasil simpan edit (nilai "" dikirim sebagai __KOSONG__)
  */
 function doGet(e) {
-  if (e && e.parameter && e.parameter.callback) {
-    const cb = String(e.parameter.callback).replace(/[^A-Za-z0-9_.]/g, '').slice(0, 60) || 'callback';
-    const data = getDashboardData();
+  const p = (e && e.parameter) || {};
+  const cb = p.callback ? String(p.callback).replace(/[^A-Za-z0-9_.]/g, '').slice(0, 60) : '';
+  if (cb && p.action === 'update') {
+    let nilai = (p.value === undefined || p.value === null) ? '' : String(p.value);
+    if (nilai === '__KOSONG__') nilai = '';
+    const res = simpanEditWeb(Number(p.no), String(p.field || ''), nilai, String(p.pin || ''));
     return ContentService
-      .createTextOutput(cb + '(' + JSON.stringify(data) + ');')
+      .createTextOutput(cb + '(' + JSON.stringify(res) + ');')
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  if (cb) {
+    return ContentService
+      .createTextOutput(cb + '(' + JSON.stringify(getDashboardData()) + ');')
       .setMimeType(ContentService.MimeType.JAVASCRIPT);
   }
   return HtmlService.createHtmlOutputFromFile('Dashboard')
@@ -242,8 +429,10 @@ function doGet(e) {
 /** Dipanggil Dashboard.html & Sidebar.html melalui google.script.run. */
 function getDashboardData() {
   const sh = getSheet_();
+  let pinDiset = false;
+  try { pinDiset = !!PropertiesService.getScriptProperties().getProperty(PROPERTY_PIN); } catch (e) { /* di luar props */ }
   return {
-    meta: { sumber: sh.getName(), diambil: new Date().toISOString() },
+    meta: { sumber: sh.getName(), diambil: new Date().toISOString(), pinDiset: pinDiset },
     activities: readActivities_(sh)
   };
 }

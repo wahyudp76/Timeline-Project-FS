@@ -290,11 +290,58 @@ html[data-theme="light"] #tip{background:#fff; box-shadow:0 12px 30px rgba(15,23
 /* responsive */
 @media (max-width:1100px){ .kpis{grid-template-columns:repeat(3,1fr)} .grid-2{grid-template-columns:1fr} }
 @media (max-width:640px){ .kpis{grid-template-columns:repeat(2,1fr)} .week-badge{align-items:flex-start} }
+/* ============ MODE EDIT (live ke spreadsheet) ============ */
+.btn.on{border-color:var(--amber); color:var(--amber); background:rgba(251,191,36,.1)}
+.edit-bar{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 16px; padding:10px 14px;
+  border-radius:12px; border:1px solid rgba(251,191,36,.45); background:rgba(251,191,36,.08);
+  font-size:12.5px; color:var(--txt)}
+.edit-bar b{color:var(--amber)}
+.edit-th,.edit-td{display:none}
+body.edit-mode .edit-th,body.edit-mode .edit-td{display:table-cell}
+body.edit-mode td.dates,body.edit-mode td.pic{background:rgba(251,191,36,.045); box-shadow:inset 0 0 0 1px rgba(251,191,36,.14); cursor:pointer}
+.btn-edit{cursor:pointer; border:1px solid var(--line2); background:rgba(148,163,184,.08); color:var(--txt);
+  border-radius:8px; padding:3px 9px; font-size:12.5px; line-height:1.4}
+.btn-edit:hover{border-color:var(--amber); color:var(--amber); background:rgba(251,191,36,.1)}
+.st-sel{cursor:pointer; font-family:inherit; font-size:11.5px; font-weight:700; color:var(--txt);
+  background:var(--bg2); border:1px solid rgba(251,191,36,.5); border-radius:8px; padding:4px 6px; max-width:130px}
+.st-sel:focus{outline:none; border-color:var(--amber)}
+/* modal */
+.modal-wrap{position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center;
+  background:rgba(2,6,17,.68); backdrop-filter:blur(3px); padding:16px}
+.modal{width:100%; max-width:540px; max-height:92vh; overflow:auto; background:var(--card-solid);
+  border:1px solid var(--line2); border-radius:16px; box-shadow:var(--shadow); padding:18px 20px}
+.modal h3{font-size:15.5px; margin-bottom:3px}
+.modal .m-sub{color:var(--muted); font-size:12px; margin-bottom:14px; line-height:1.5}
+.f-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px 12px}
+.f-row{display:flex; flex-direction:column; gap:4px}
+.f-row.full{grid-column:1/-1}
+.f-row label{font-size:10px; letter-spacing:.8px; text-transform:uppercase; color:var(--muted); font-weight:700}
+.f-row input,.f-row select,.f-row textarea{width:100%; background:var(--bg2); border:1px solid var(--line2);
+  color:var(--txt); border-radius:9px; padding:8px 10px; font-size:13px; font-family:inherit}
+.f-row input:focus,.f-row select:focus,.f-row textarea:focus{outline:none; border-color:var(--teal)}
+.f-row textarea{resize:vertical; min-height:56px}
+.m-actions{display:flex; gap:10px; justify-content:flex-end; margin-top:16px; flex-wrap:wrap}
+.btn-primary{cursor:pointer; border:1px solid rgba(45,212,191,.55); border-radius:10px; padding:9px 16px;
+  font-size:13px; font-weight:700; font-family:inherit; color:var(--txt);
+  background:linear-gradient(135deg, rgba(45,212,191,.28), rgba(34,211,238,.14))}
+.btn-primary:hover{border-color:var(--teal)}
+.btn-primary:disabled{opacity:.55; cursor:wait}
+html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
+/* toast */
+.toast{position:fixed; right:18px; bottom:18px; z-index:200; max-width:400px; padding:12px 16px;
+  border-radius:12px; font-size:13px; line-height:1.5; background:var(--card-solid);
+  border:1px solid var(--line2); box-shadow:var(--shadow); opacity:0; transform:translateY(10px);
+  transition:opacity .25s, transform .25s; pointer-events:none}
+.toast.show{opacity:1; transform:translateY(0)}
+.toast.ok{border-color:rgba(52,211,153,.55)}
+.toast.err{border-color:rgba(248,113,113,.55)}
+.toast.warn{border-color:rgba(251,191,36,.55)}
+@media (max-width:640px){ .f-grid{grid-template-columns:1fr} .toast{left:14px; right:14px; max-width:none} }
 /* print */
 @media print{
   :root{--bg:#fff; --bg2:#fff; --card:#fff; --card-solid:#fff; --txt:#111; --muted:#444; --faint:#777; --line:#ccc; --line2:#bbb; --shadow:none}
   body{background:#fff}
-  .bg-glow,.top-actions,.toolbar,.btn,.seg{display:none !important}
+  .bg-glow,.top-actions,.toolbar,.btn,.seg,.edit-bar,.modal-wrap,.toast,.edit-th,.edit-td{display:none !important}
   .card,.kpi{break-inside:avoid; border:1px solid #ccc}
   .gantt-scroll{overflow:visible}
 }
@@ -331,10 +378,16 @@ html[data-theme="light"] #tip{background:#fff; box-shadow:0 12px 30px rgba(15,23
         <span class="wb-range" id="curWeekRange">—</span>
       </div>
       <button class="btn icon" id="btnTheme" title="Ganti tema gelap/terang">◐</button>
+      <button class="btn" id="btnEdit" title="Mode edit — ubah status/tanggal/PIC langsung dari dashboard (tersimpan ke spreadsheet)">✏️ Edit</button>
       <button class="btn" id="btnPresent" title="Mode presentasi (layar penuh)">⛶ Presentasi</button>
       <button class="btn icon" id="btnPrint" title="Cetak / simpan PDF">🖨</button>
     </div>
   </header>
+
+  <div class="edit-bar" id="editBar" style="display:none">
+    <span>✏️ <b>Mode edit aktif</b> — perubahan langsung tertulis ke spreadsheet <b>Timeline 2027</b>; progres, grafik, dan KPI ikut ter-update otomatis. Klik <b>✏️</b> pada baris untuk edit lengkap, atau ubah <b>Status</b> lewat dropdown. PIN diminta saat penyimpanan pertama.</span>
+    <button class="btn" id="btnEditOff" style="margin-left:auto">✓ Selesai edit</button>
+  </div>
 
   <!-- ================= KPI ================= -->
   <section class="kpis" id="kpis"></section>
@@ -431,10 +484,12 @@ html[data-theme="light"] #tip{background:#fff; box-shadow:0 12px 30px rgba(15,23
           <th>Rencana Selesai</th>
           <th>Durasi</th>
           <th>Realisasi Mulai</th>
+          <th>Realisasi Selesai</th>
           <th class="sortable" data-k="prog">% Realisasi</th>
           <th>Status</th>
           <th>Prioritas</th>
           <th>Kondisi</th>
+          <th class="edit-th" title="Edit"></th>
         </tr></thead>
         <tbody id="tbody"></tbody>
       </table>
@@ -460,6 +515,47 @@ html[data-theme="light"] #tip{background:#fff; box-shadow:0 12px 30px rgba(15,23
 </div>
 
 <div id="tip"></div>
+
+<!-- ================= MODAL EDIT ================= -->
+<div class="modal-wrap" id="editWrap" style="display:none">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="emTitle">
+    <h3 id="emTitle">Edit Aktivitas</h3>
+    <div class="m-sub" id="emSub"></div>
+    <div class="f-grid">
+      <div class="f-row full"><label for="f_pic">PIC / Penanggung Jawab</label><input id="f_pic" type="text" maxlength="100" placeholder="mis. Tim Mekanik"></div>
+      <div class="f-row"><label for="f_r_mulai">Rencana Mulai</label><input id="f_r_mulai" type="date"></div>
+      <div class="f-row"><label for="f_r_selesai">Rencana Selesai</label><input id="f_r_selesai" type="date"></div>
+      <div class="f-row"><label for="f_a_mulai">Realisasi Mulai</label><input id="f_a_mulai" type="date"></div>
+      <div class="f-row"><label for="f_a_selesai">Realisasi Selesai</label><input id="f_a_selesai" type="date"></div>
+      <div class="f-row"><label for="f_status">Status</label><select id="f_status">
+        <option>Direncanakan</option><option>Berjalan</option><option>Selesai</option><option>Tertunda</option>
+      </select></div>
+      <div class="f-row"><label for="f_prioritas">Prioritas</label><select id="f_prioritas">
+        <option>Tinggi</option><option>Sedang</option><option>Rendah</option>
+      </select></div>
+      <div class="f-row full"><label for="f_keterangan">Keterangan / Catatan Lapangan</label><textarea id="f_keterangan" maxlength="300" placeholder="mis. material sudah tiba, pengerjaan mulai Senin…"></textarea></div>
+    </div>
+    <div class="m-actions">
+      <button class="btn" id="emBatal">Batal</button>
+      <button class="btn-primary" id="emSimpan">💾 Simpan ke Spreadsheet</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MODAL PIN ================= -->
+<div class="modal-wrap" id="pinWrap" style="display:none">
+  <div class="modal" style="max-width:400px" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
+    <h3 id="pinTitle">🔑 PIN Edit Web</h3>
+    <div class="m-sub" id="pinMsg">Masukkan PIN edit web.</div>
+    <div class="f-row"><label for="pinInput">PIN</label><input id="pinInput" type="password" autocomplete="off"></div>
+    <div class="m-actions">
+      <button class="btn" id="pinBatal">Batal</button>
+      <button class="btn-primary" id="pinOk">Lanjut</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
 
 <script>
 "use strict";
@@ -729,6 +825,7 @@ function compute(){
     const rM = pd(a.r_mulai), rS = pd(a.r_selesai);
     const dur = daysBetween(rM,rS)+1;
     const aM = a.a_mulai ? pd(a.a_mulai) : null;
+    const aS = a.a_selesai ? pd(a.a_selesai) : null;
     let eff = a.status, prog = 0, flags = [];
     if(a.status==="Selesai"){ prog = 1; }
     else if(a.status==="Tertunda"){ prog = 0; flags.push("tertunda"); }
@@ -740,7 +837,7 @@ function compute(){
       prog = 0;
       if(TODAY>rM && a.status!=="Selesai") flags.push("terlambat-mulai");
     }
-    return {...a, rM, rS, dur, aM, eff, prog, flags};
+    return {...a, rM, rS, dur, aM, aS, eff, prog, flags};
   });
   const dupGroups = {};
   ACTS.forEach(a=>{ const k=[a.deskripsi,a.r_mulai,a.r_selesai,a.pic].join("|"); (dupGroups[k]=dupGroups[k]||[]).push(a.no); });
@@ -920,6 +1017,7 @@ function renderGantt(){
       <div class="t-row"><span>PIC</span><span>${a.pic}</span></div>
       <div class="t-row"><span>Rencana</span><span>${fmtDr(a.rM,a.rS)} (${a.dur} hari)</span></div>
       <div class="t-row"><span>Realisasi mulai</span><span>${a.aM?fmtD(a.aM):"—"}</span></div>
+      ${a.aS?`<div class="t-row"><span>Realisasi selesai</span><span>${fmtD(a.aS)}</span></div>`:""}
       <div class="t-row"><span>Status</span><span style="color:${STATUS_COLOR[a.eff]}">${a.eff}</span></div>
       <div class="t-row"><span>Prioritas</span><span>${a.prioritas}</span></div>
       <div class="t-row"><span>% Realisasi</span><span style="color:var(--teal); font-weight:800">${pct(a.prog)}</span></div>
@@ -1040,23 +1138,27 @@ function renderTable(){
   const list=sortList(filtered());
   document.getElementById("tblCount").textContent = list.length===ACTS.length? "":`— menampilkan ${list.length} dari ${ACTS.length}`;
   const tb=document.getElementById("tbody");
-  if(!list.length){ tb.innerHTML=`<tr class="empty-row"><td colspan="11">Tidak ada aktivitas yang cocok dengan filter/pencarian.</td></tr>`; return; }
+  if(!list.length){ tb.innerHTML=`<tr class="empty-row"><td colspan="13">Tidak ada aktivitas yang cocok dengan filter/pencarian.</td></tr>`; return; }
   tb.innerHTML=list.map(a=>`
-    <tr>
+    <tr data-no="${a.no}">
       <td class="no">${a.no}</td>
       <td><div class="act-name">${a.deskripsi}</div>
         <div class="act-sub"><span class="tag ${tagClass(a.item)}">${a.item}</span></div></td>
-      <td class="pic">${a.pic}</td>
+      <td class="pic" title="${EDIT_ON?"Klik untuk edit":""}">${a.pic}</td>
       <td class="dates">${fmtD(a.rM)}</td>
       <td class="dates">${fmtD(a.rS)} <small>(${a.dur} hari)</small></td>
       <td class="dates">${a.dur} hr</td>
       <td class="dates">${a.aM?fmtD(a.aM):"<span style='color:var(--faint)'>—</span>"}</td>
+      <td class="dates">${a.aS?fmtD(a.aS):"<span style='color:var(--faint)'>—</span>"}</td>
       <td class="prog-cell"><div class="prog-line">
         <div class="prog-track"><i class="${a.prog>=1?"full":""}" data-w="${Math.round(a.prog*100)}"></i></div>
         <span class="prog-num" style="color:${a.prog>=1?"var(--green)":a.prog>0?"var(--teal)":"var(--faint)"}">${pct(a.prog,0)}</span></div></td>
-      <td><span class="badge b-${a.eff.toLowerCase()}">${a.eff==="Selesai"?"✓ ":a.eff==="Berjalan"?"▶ ":a.eff==="Tertunda"?"■ ":"○ "}${a.eff}</span></td>
+      <td>${EDIT_ON
+        ?`<select class="st-sel" data-no="${a.no}" title="Ubah status — langsung tersimpan">${STATUS_ORDER.map(s=>`<option${s===a.status?" selected":""}>${s}</option>`).join("")}</select>`
+        :`<span class="badge b-${a.eff.toLowerCase()}">${a.eff==="Selesai"?"✓ ":a.eff==="Berjalan"?"▶ ":a.eff==="Tertunda"?"■ ":"○ "}${a.eff}</span>`}</td>
       <td><span class="pill-prio p-${a.prioritas}">● ${a.prioritas}</span></td>
       <td>${condBadge(a)}</td>
+      <td class="edit-td"><button class="btn-edit" data-no="${a.no}" title="Edit lengkap aktivitas #${a.no}">✏️</button></td>
     </tr>`).join("");
   requestAnimationFrame(()=>tb.querySelectorAll(".prog-track i").forEach(i=>i.style.width=i.dataset.w+"%"));
 }
@@ -1099,7 +1201,7 @@ function renderInsights(){
     ins.push({cls:"err",ic:"⏰",t:`“${a.deskripsi}” belum dimulai padahal rencana mulai ${fmtD(a.rM)} — telat ${daysBetween(a.rM,TODAY)} hari.`,s:"Segera putuskan: majukan mulai, geser jadwal, atau tandai Tertunda dengan alasan."});
   });
   ACTS.filter(a=>a.flags.includes("status-belum-diperbarui")).forEach(a=>{
-    ins.push({cls:"warn",ic:"⟳",t:`“${a.deskripsi}” sudah realisasi mulai ${fmtD(a.aM)} tetapi status masih “Direncanakan”.`,s:"Perbarui status menjadi “Berjalan” di spreadsheet agar laporan konsisten. Dashboard sudah menghitungnya sebagai berjalan."});
+    ins.push({cls:"warn",ic:"⟳",t:`“${a.deskripsi}” sudah realisasi mulai ${fmtD(a.aM)} tetapi status masih “Direncanakan”.`,s:"Perbarui status menjadi “Berjalan” — lewat spreadsheet atau langsung dari dashboard (mode ✏️ Edit). Dashboard sudah menghitungnya sebagai berjalan."});
   });
   const doneSoon = ACTS.filter(a=>a.eff!=="Selesai" && a.rS>=TODAY && daysBetween(TODAY,a.rS)<=30);
   if(doneSoon.length) ins.push({cls:"info",ic:"🎯",t:`${doneSoon.length} aktivitas akan melewati jadwal selesainya dalam 30 hari ke depan.`,s:"Pantau dekat: "+doneSoon.sort((x,y)=>x.rS-y.rS).slice(0,3).map(a=>a.deskripsi+" ("+fmtDs(a.rS)+")").join(", ")+"."});
@@ -1155,40 +1257,230 @@ function renderAll(skipChips){
   const active=state.q||state.cats.size||state.sts.size||state.prios.size;
   document.getElementById("btnReset").style.display=active?"":"none";
 }
+
+/* ================= WEB EDIT — LIVE KE SPREADSHEET ================= */
+const API_URL = "https://script.google.com/macros/s/AKfycbxMBkPLBiibdo7pNl110XAEantA0_ADHa4M3WXui5YwEUrjxIFNSDauy1a3eKc5jRfmQQ/exec";
+const PIN_KEY = "irigasi2027_pin";
+let EDIT_ON = false, EDIT_BUSY = false, PIN_DISSET = null;
+let __cbn = 0;
+
+function isGas(){
+  return typeof google!=="undefined" && google.script && google.script.run && google.script.run.getDashboardData;
+}
+/* JSONP: muat <script> dari web app Apps Script (lolos batas CORS lintas domain). */
+function jsonpCall(base, extra, ms){
+  return new Promise(function(res, rej){
+    const name = "__irigasiCb" + (++__cbn);
+    const s = document.createElement("script");
+    let done = false;
+    const t = setTimeout(function(){ if(!done){ done=true; s.remove(); rej(new Error("timeout")); } }, ms||12000);
+    window[name] = function(d){ if(done) return; done=true; clearTimeout(t); s.remove(); res(d); };
+    s.onerror = function(){ if(!done){ done=true; clearTimeout(t); s.remove(); rej(new Error("network")); } };
+    s.src = base + "?callback=" + name + (extra||"");
+    (document.head||document.documentElement).appendChild(s);
+  });
+}
+function toast(msg, cls, ms){
+  const t=document.getElementById("toast");
+  if(!t) return;
+  t.className="toast show "+(cls||"ok");
+  t.innerHTML=msg;
+  clearTimeout(t.__tm);
+  t.__tm=setTimeout(function(){ t.className="toast "+(cls||""); }, ms||4000);
+}
+function getPin(){ try{ return localStorage.getItem(PIN_KEY)||null; }catch(e){ return null; } }
+function setPin(p){ try{ p?localStorage.setItem(PIN_KEY,p):localStorage.removeItem(PIN_KEY); }catch(e){} }
+
+/* Modal PIN (bukan window.prompt — aman di dalam iframe Apps Script). */
+function askPin(registrasi){
+  return new Promise(function(res){
+    const wrap=document.getElementById("pinWrap"), inp=document.getElementById("pinInput"), msg=document.getElementById("pinMsg");
+    if(!wrap||!inp){ res(null); return; }
+    msg.innerHTML = registrasi
+      ? "PIN edit web <b>belum diset</b>. Buat PIN baru (minimal 4 karakter) — PIN ini yang akan diminta setiap kali menyimpan edit."
+      : "Masukkan <b>PIN edit web</b> untuk menyimpan perubahan ke spreadsheet.";
+    inp.value=""; wrap.style.display="flex";
+    setTimeout(function(){ try{ inp.focus(); }catch(e){} }, 60);
+    function done(v){ wrap.style.display="none"; okB.onclick=batalB.onclick=null; inp.onkeydown=null; res(v); }
+    function batalB(){ done(null); }
+    function okB(){
+      const v=inp.value.trim();
+      if(v.length<4){ msg.innerHTML+='<br><span style="color:var(--red)">PIN minimal 4 karakter.</span>'; return; }
+      done(v);
+    }
+    inp.onkeydown=function(e){ if(e.key==="Enter") okB(); else if(e.key==="Escape") batalB(); };
+    document.getElementById("pinOk").onclick=okB;
+    document.getElementById("pinBatal").onclick=batalB;
+  });
+}
+function kirimSimpan(no, field, nilai, pin){
+  return new Promise(function(resolve){
+    if (isGas()) {
+      google.script.run
+        .withSuccessHandler(resolve)
+        .withFailureHandler(function(err){ resolve({ok:false, err:"internal", pesan:String((err&&err.message)||err)}); })
+        .simpanEditWeb(no, field, nilai, pin||"");
+    } else {
+      const extra = "&action=update"
+        + "&no=" + encodeURIComponent(no)
+        + "&field=" + encodeURIComponent(field)
+        + "&value=" + encodeURIComponent((nilai===""||nilai==null) ? "__KOSONG__" : nilai)
+        + "&pin=" + encodeURIComponent(pin||"");
+      jsonpCall(API_URL, extra, 20000)
+        .then(resolve)
+        .catch(function(){ resolve({ok:false, err:"network", pesan:"Tidak terhubung ke spreadsheet — periksa koneksi internet."}); });
+    }
+  });
+}
+/* Simpan satu atau beberapa perubahan field utk satu aktivitas, lalu muat ulang data. */
+async function simpanPerubahan(no, perubahan){
+  if (EDIT_BUSY){ toast("Sedang menyimpan — tunggu sebentar…","warn"); return; }
+  EDIT_BUSY = true;
+  let sukses = 0, galat = null;
+  try {
+    for (let i=0; i<perubahan.length; i++){
+      if (perubahan.length>1) toast("Menyimpan "+(i+1)+"/"+perubahan.length+" perubahan…","warn",9000);
+      let p = getPin();
+      if (!p){
+        p = await askPin(PIN_DISSET===false);
+        if (!p){ galat={err:"batal"}; break; }
+        setPin(p);
+      }
+      let res = await kirimSimpan(no, perubahan[i].field, perubahan[i].nilai, p);
+      if (res && res.err==="pin"){
+        setPin(null);
+        p = await askPin(PIN_DISSET===false);
+        if (!p){ galat={err:"batal"}; break; }
+        setPin(p);
+        res = await kirimSimpan(no, perubahan[i].field, perubahan[i].nilai, p);
+      }
+      if (res && res.ok) sukses++;
+      else { galat = res || {pesan:"Gagal menyimpan."}; break; }
+    }
+  } finally { EDIT_BUSY = false; }
+  if (galat && galat.err!=="batal") toast("⛔ <b>Gagal menyimpan</b> — "+(galat.pesan||"coba lagi."), "err", 6000);
+  if (sukses){
+    toast("✓ <b>Tersimpan ke spreadsheet</b>"+(sukses>1?" ("+sukses+" perubahan)":"")+" — memuat ulang data…","ok");
+    muatUlangData();
+  } else if (galat && galat.err!=="batal"){
+    renderTable(); /* kembalikan tampilan ke data tersimpan */
+  }
+}
+function muatUlangData(){
+  if (isGas()){
+    google.script.run.withSuccessHandler(boot)
+      .withFailureHandler(function(){ toast("Gagal memuat ulang data.","err"); })
+      .getDashboardData();
+  } else {
+    jsonpCall(API_URL,"",15000).then(boot)
+      .catch(function(){ toast("Gagal memuat ulang data (offline?).","err"); });
+  }
+}
+
+/* --- toggle mode edit --- */
+function setEditOn(on){
+  EDIT_ON = on;
+  document.body.classList.toggle("edit-mode", on);
+  const b=document.getElementById("btnEdit"); if(b) b.classList.toggle("on", on);
+  const bar=document.getElementById("editBar"); if(bar) bar.style.display = on?"flex":"none";
+  renderTable();
+}
+document.getElementById("btnEdit").addEventListener("click", function(){ setEditOn(!EDIT_ON); });
+document.getElementById("btnEditOff").addEventListener("click", function(){ setEditOn(false); });
+
+/* --- dropdown status di tabel (delegasi — tahan terhadap re-render) --- */
+document.getElementById("tbody").addEventListener("change", function(e){
+  const sel=e.target;
+  if(!sel||!sel.classList||!sel.classList.contains("st-sel")) return;
+  const tr=sel.closest("tr"); if(!tr) return;
+  const no=+tr.dataset.no;
+  const a=ACTS.find(function(x){ return x.no===no; });
+  if(!a || sel.value===a.status) return;
+  simpanPerubahan(no, [{field:"status", nilai:sel.value}]);
+});
+/* --- tombol pensil / sel tanggal-PIC → modal edit (delegasi) --- */
+document.getElementById("tbody").addEventListener("click", function(e){
+  const t=e.target;
+  if(!t||!t.closest) return;
+  const btn=t.closest(".btn-edit");
+  if(btn){ const a=ACTS.find(function(x){ return x.no===+btn.dataset.no; }); if(a) bukaModal(a); return; }
+  if(EDIT_ON){
+    const td=t.closest("td.pic, td.dates");
+    if(td){ const tr=td.closest("tr"); if(tr&&tr.dataset.no){ const a=ACTS.find(function(x){ return x.no===+tr.dataset.no; }); if(a) bukaModal(a); } }
+  }
+});
+
+/* --- modal edit --- */
+let MODAL_NO = null;
+function bukaModal(a){
+  MODAL_NO = a.no;
+  document.getElementById("emTitle").textContent = "Edit Aktivitas #"+a.no;
+  document.getElementById("emSub").innerHTML = "<b>"+a.deskripsi+"</b> • "+a.item+" — perubahan langsung tertulis ke spreadsheet (semua rumus progres ikut ter-update).";
+  document.getElementById("f_pic").value = a.pic||"";
+  document.getElementById("f_r_mulai").value = a.r_mulai||"";
+  document.getElementById("f_r_selesai").value = a.r_selesai||"";
+  document.getElementById("f_a_mulai").value = a.a_mulai||"";
+  document.getElementById("f_a_selesai").value = a.a_selesai||"";
+  document.getElementById("f_status").value = STATUS_ORDER.indexOf(a.status)>=0 ? a.status : "Direncanakan";
+  document.getElementById("f_prioritas").value = ["Tinggi","Sedang","Rendah"].indexOf(a.prioritas)>=0 ? a.prioritas : "Sedang";
+  document.getElementById("f_keterangan").value = a.keterangan||"";
+  document.getElementById("editWrap").style.display = "flex";
+}
+function tutupModal(){ document.getElementById("editWrap").style.display="none"; MODAL_NO=null; }
+document.getElementById("emBatal").addEventListener("click", tutupModal);
+document.getElementById("editWrap").addEventListener("click", function(e){ if(e.target===this) tutupModal(); });
+document.addEventListener("keydown", function(e){ if(e.key==="Escape"){ tutupModal(); document.getElementById("pinWrap").style.display="none"; } });
+document.getElementById("emSimpan").addEventListener("click", async function(){
+  if (MODAL_NO==null) return;
+  const a = ACTS.find(function(x){ return x.no===MODAL_NO; });
+  if (!a){ tutupModal(); return; }
+  const nilai = {
+    pic: document.getElementById("f_pic").value.trim(),
+    r_mulai: document.getElementById("f_r_mulai").value,
+    r_selesai: document.getElementById("f_r_selesai").value,
+    a_mulai: document.getElementById("f_a_mulai").value,
+    a_selesai: document.getElementById("f_a_selesai").value,
+    status: document.getElementById("f_status").value,
+    prioritas: document.getElementById("f_prioritas").value,
+    keterangan: document.getElementById("f_keterangan").value.trim()
+  };
+  if (nilai.r_mulai && nilai.r_selesai && nilai.r_selesai < nilai.r_mulai){ toast("⛔ Rencana Selesai lebih awal dari Rencana Mulai — periksa tanggal.","err"); return; }
+  if (nilai.a_mulai && nilai.a_selesai && nilai.a_selesai < nilai.a_mulai){ toast("⛔ Realisasi Selesai lebih awal dari Realisasi Mulai — periksa tanggal.","err"); return; }
+  const perubahan = [];
+  Object.keys(nilai).forEach(function(k){
+    const lama = (a[k]==null)?"":String(a[k]);
+    if (String(nilai[k])!==lama) perubahan.push({field:k, nilai:nilai[k]});
+  });
+  if (!perubahan.length){ tutupModal(); toast("Tidak ada perubahan.","warn"); return; }
+  const btn=this; btn.disabled=true;
+  await simpanPerubahan(MODAL_NO, perubahan);
+  btn.disabled=false;
+  tutupModal();
+});
+
 /* ================= BOOT ================= */
 function boot(data){
   RAW = (data && Array.isArray(data.activities) && data.activities.length) ? data : EMBEDDED;
+  PIN_DISSET = (data && data.meta && typeof data.meta.pinDiset==="boolean") ? data.meta.pinDiset : null;
   compute();
   renderHeader();
   renderInsights(); renderNext30(); renderChips(); renderAll(true);
   const f = document.querySelector("footer");
   if(f && RAW !== EMBEDDED && RAW.meta && RAW.meta.diambil){
     f.innerHTML = "Data dibaca langsung dari spreadsheet <b>"+(RAW.meta.sumber||"")+"</b> saat dashboard dibuka ("+fmtD(TODAY)+")."+ 
-      "<br>Progres realisasi, pekan berjalan, dan garis “hari ini” dihitung otomatis dari tanggal saat dashboard dibuka.";
+      "<br>Progres realisasi, pekan berjalan, dan garis “hari ini” dihitung otomatis dari tanggal saat dashboard dibuka."+
+      (EDIT_ON?"<br><b style='color:var(--amber)'>✏️ Mode edit aktif</b> — perubahan tersimpan langsung ke spreadsheet.":"");
   }
 }
-/* --- Sumber data: (1) Apps Script run  (2) JSONP web app  (3) snapshot --- */
-const API_URL = "https://script.google.com/macros/s/AKfycbxMBkPLBiibdo7pNl110XAEantA0_ADHa4M3WXui5YwEUrjxIFNSDauy1a3eKc5jRfmQQ/exec";
-function loadJsonp(url, cb, fb){
-  let done=false;
-  const s=document.createElement("script");
-  const t=setTimeout(function(){ if(!done){done=true; s.remove(); fb("timeout");} }, 9000);
-  window.__irigasiJsonp=function(data){ if(done)return; done=true; clearTimeout(t); s.remove(); cb(data); };
-  s.onerror=function(){ if(!done){done=true; clearTimeout(t); s.remove(); fb("error");} };
-  s.src=url+"?callback=__irigasiJsonp";
-  document.head.appendChild(s);
-}
-if (typeof google !== "undefined" && google.script && google.script.run && google.script.run.getDashboardData) {
+if (isGas()) {
   google.script.run
     .withSuccessHandler(boot)
     .withFailureHandler(function(){ boot(EMBEDDED); })
     .getDashboardData();
 } else {
-  loadJsonp(API_URL,
-    function(d){ boot(d); },
-    function(){ boot(EMBEDDED); });
+  jsonpCall(API_URL, "", 12000).then(boot).catch(function(){ boot(EMBEDDED); });
 }
-if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+if (typeof navigator!=="undefined" && "serviceWorker" in navigator && location.protocol.indexOf("http")===0) {
   navigator.serviceWorker.register("sw.js").catch(function(){});
 }
 </script>
