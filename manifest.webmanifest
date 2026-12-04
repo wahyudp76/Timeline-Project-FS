@@ -1,28 +1,28 @@
 {
   "name": "Timeline Persiapan Irigasi 2027",
   "short_name": "Irigasi 2027",
-  "description": "Dashboard progres persiapan irigasi 2027 (Nov 2026 - Jun 2027): Gantt, pekan berjalan, progres per kategori.",
+  "description": "Dashboard progres persiapan irigasi 2027 (Nov 2026 - Jun 2027): Gantt, pekan berjalan, progres per kategori, edit langsung ke spreadsheet.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0a1322",
-  "theme_color": "#0a1322",
+  "background_color": "#071227",
+  "theme_color": "#071227",
   "icons": [
     {
-      "src": "icon-192.png",
+      "src": "icon-192.png?v=2",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icon-512.png",
+      "src": "icon-512.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icon-512.png",
+      "src": "icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
