@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Dashboard Irigasi 2027</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  background:#0a1322;color:#e8eef8;font-size:12px;line-height:1.45;padding:12px}
+h1{font-size:14px;font-weight:800;letter-spacing:.4px}
+h1 em{font-style:normal;color:#2dd4bf}
+.sub{color:#93a4bd;font-size:10.5px;margin-top:2px}
+.card{background:rgba(16,27,46,.92);border:1px solid rgba(148,163,184,.16);border-radius:12px;
+  padding:12px;margin-bottom:10px}
+.lbl{font-size:9px;letter-spacing:1.3px;text-transform:uppercase;color:#93a4bd;font-weight:800;margin-bottom:8px}
+.wkbadge{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:linear-gradient(135deg,rgba(34,211,238,.14),rgba(45,212,191,.07));
+  border:1px solid rgba(45,212,191,.4);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.wkbadge .n{font-size:22px;font-weight:800;color:#2dd4bf;line-height:1.05;font-variant-numeric:tabular-nums}
+.wkbadge .n small{font-size:10px;color:#93a4bd;font-weight:700}
+.wkbadge .r{font-size:10.5px;color:#e8eef8;text-align:right}
+.wkbadge .r b{display:block;font-size:9px;letter-spacing:1.2px;text-transform:uppercase;color:#93a4bd}
+.big{font-size:28px;font-weight:800;color:#2dd4bf;font-variant-numeric:tabular-nums;line-height:1}
+.bar{height:6px;background:rgba(148,163,184,.15);border-radius:99px;overflow:hidden;margin:7px 0 5px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#0d9488,#2dd4bf);border-radius:99px;width:0;transition:width .8s ease}
+.seg{display:inline-flex;border:1px solid rgba(148,163,184,.25);border-radius:8px;overflow:hidden;margin-top:6px}
+.seg button{border:0;background:transparent;color:#93a4bd;font-size:9.5px;font-weight:700;padding:3px 8px;cursor:pointer}
+.seg button.on{background:rgba(45,212,191,.18);color:#2dd4bf}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.stat{background:rgba(148,163,184,.07);border:1px solid rgba(148,163,184,.14);border-radius:9px;
+  padding:7px 9px;text-align:center}
+.stat b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.stat span{font-size:9px;letter-spacing:.6px;text-transform:uppercase;color:#93a4bd;font-weight:700}
+.item{padding:7px 0;border-bottom:1px dashed rgba(148,163,184,.15)}
+.item:last-child{border-bottom:0;padding-bottom:2px}
+.item .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.item .nm{font-weight:700;font-size:11.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .pc{font-weight:800;color:#2dd4bf;font-variant-numeric:tabular-nums;flex:none}
+.item .mt{color:#5d708c;font-size:10px;margin-top:1px;display:flex;justify-content:space-between;gap:6px}
+.warnbox{border-left:3px solid #fbbf24;background:rgba(251,191,36,.07);border-radius:0 8px 8px 0;
+  padding:6px 9px;margin-bottom:6px;font-size:11px}
+.warnbox.err{border-left-color:#f87171;background:rgba(248,113,113,.07)}
+.warnbox b{display:block;font-size:11px}
+.warnbox small{color:#93a4bd;font-size:10px}
+.strip{display:flex;gap:1.5px;margin-top:4px}
+.strip div{flex:1;height:13px;border-radius:2px;background:rgba(148,163,184,.08);border:1px solid rgba(148,163,184,.13)}
+.strip div.past{background:rgba(96,165,250,.32);border-color:rgba(96,165,250,.4)}
+.strip div.now{background:#2dd4bf;border-color:#2dd4bf;box-shadow:0 0 7px rgba(45,212,191,.9)}
+.mlabels{display:flex;justify-content:space-between;color:#5d708c;font-size:8.5px;margin-top:3px;font-weight:700}
+.ev{display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px dashed rgba(148,163,184,.15)}
+.ev:last-child{border-bottom:0}
+.ev .cd{flex:none;width:44px;text-align:center;border-radius:7px;border:1px solid rgba(148,163,184,.2);
+  background:rgba(148,163,184,.06);padding:3px 0}
+.ev .cd b{display:block;font-size:12px;color:#22d3ee;font-variant-numeric:tabular-nums;line-height:1.1}
+.ev .cd small{font-size:7.5px;letter-spacing:.6px;text-transform:uppercase;color:#5d708c;font-weight:700}
+.ev .t{min-width:0;flex:1}
+.ev .t b{display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev .t small{color:#5d708c;font-size:9.5px}
+.tagm{flex:none;font-size:8px;font-weight:800;letter-spacing:.6px;padding:2px 6px;border-radius:99px}
+.tagm.s{background:rgba(96,165,250,.15);color:#60a5fa;border:1px solid rgba(96,165,250,.4)}
+.tagm.e{background:rgba(251,191,36,.12);color:#fbbf24;border:1px solid rgba(251,191,36,.4)}
+.cat{display:flex;align-items:center;gap:8px;padding:4px 0}
+.cat .cn{width:92px;flex:none;font-size:10.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cat .ct{flex:1;height:8px;border-radius:99px;background:rgba(148,163,184,.13);overflow:hidden}
+.cat .ct i{display:block;height:100%;background:linear-gradient(90deg,#0ea5e9,#2dd4bf);width:0;transition:width .8s}
+.cat .cv{flex:none;width:38px;text-align:right;font-size:10px;color:#93a4bd;font-variant-numeric:tabular-nums}
+.foot{color:#5d708c;font-size:9.5px;text-align:center;padding:4px 0 8px;line-height:1.6}
+#err{color:#f87171;padding:14px;text-align:center}
+.spin{color:#93a4bd;text-align:center;padding:30px 10px}
+</style>
+</head>
+<body>
+<div id="app" class="spin">⏳ Memuat data dari spreadsheet…</div>
+<script>
+"use strict";
+/* ===== helper (sama dengan dashboard utama) ===== */
+const MONTHS=[{y:2026,m:10,short:"Nov"},{y:2026,m:11,short:"Des"},{y:2027,m:0,short:"Jan"},{y:2027,m:1,short:"Feb"},
+              {y:2027,m:2,short:"Mar"},{y:2027,m:3,short:"Apr"},{y:2027,m:4,short:"Mei"},{y:2027,m:5,short:"Jun"}];
+const PROJ_START=new Date(2026,10,1), PROJ_END=new Date(2027,5,30);
+const TOTAL_DAYS=Math.round((PROJ_END-PROJ_START)/86400000)+1;
+const BULAN=["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
+function pd(s){const p=String(s).split("-").map(Number);return new Date(p[0],p[1]-1,p[2]);}
+function today(){const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate());}
+function daysBetween(a,b){return Math.round((b-a)/86400000);}
+function clamp(x,a,b){return Math.max(a,Math.min(b,x));}
+function pct(x,dg){dg=dg==null?1:dg;return (x*100).toLocaleString("id-ID",{minimumFractionDigits:dg,maximumFractionDigits:dg})+"%";}
+function fmtD(d){return d.getDate()+" "+BULAN[d.getMonth()]+" "+d.getFullYear();}
+function fmtDs(d){return d.getDate()+" "+BULAN[d.getMonth()];}
+function fmtDr(a,b){return a.getMonth()===b.getMonth()?a.getDate()+"–"+b.getDate()+" "+BULAN[b.getMonth()]+" "+b.getFullYear():fmtD(a)+" – "+fmtD(b);}
+const WEEKS=[];
+MONTHS.forEach((mo,mi)=>{
+  const dim=new Date(mo.y,mo.m+1,0).getDate();
+  [[1,7],[8,14],[15,21],[22,dim]].forEach((rg,wi)=>{
+    WEEKS.push({idx:mi*4+wi,mi,wi:wi+1,start:new Date(mo.y,mo.m,rg[0]),end:new Date(mo.y,mo.m,rg[1])});
+  });
+});
+/* ===== state & render ===== */
+let DATA=null, method="w";
+function compute(){
+  const T=today();
+  const acts=DATA.activities.map(a=>{
+    const rM=pd(a.r_mulai),rS=pd(a.r_selesai),dur=daysBetween(rM,rS)+1;
+    const aM=a.a_mulai?pd(a.a_mulai):null;
+    let eff=a.status,prog=0,flags=[];
+    if(a.status==="Selesai")prog=1;
+    else if(a.status==="Tertunda"){flags.push("tertunda");}
+    else if(aM){prog=clamp((daysBetween(aM,T)+1)/dur,0,0.99);
+      if(a.status==="Direncanakan"){eff="Berjalan";flags.push("status-belum-diperbarui");}
+      if(T>rS)flags.push("lewat-jadwal");}
+    else{if(T>rM&&a.status!=="Selesai")flags.push("terlambat-mulai");}
+    return {...a,rM,rS,dur,aM,eff,prog,flags};
+  });
+  const T2=today();
+  return {T,acts,curWeek:WEEKS.find(w=>T2>=w.start&&T2<=w.end)||null,
+    weighted:(()=>{const D=acts.reduce((s,a)=>s+a.dur,0);return D?acts.reduce((s,a)=>s+a.dur*a.prog,0)/D:0;})(),
+    avg:acts.length?acts.reduce((s,a)=>s+a.prog,0)/acts.length:0};
+}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function render(){
+  const C=compute(), T=C.T, acts=C.acts, cur=C.curWeek;
+  const prog=method==="w"?C.weighted:C.avg;
+  const timeP=clamp((T-PROJ_START)/86400000/TOTAL_DAYS,0,1);
+  const dayN=clamp(daysBetween(PROJ_START,T)+1,0,TOTAL_DAYS);
+  const cnt=s=>acts.filter(a=>a.eff===s).length;
+  const running=acts.filter(a=>a.eff==="Berjalan");
+  const horizon=new Date(T.getFullYear(),T.getMonth(),T.getDate()+30);
+  const evs=[];
+  acts.forEach(a=>{
+    if(a.rM>=T&&a.rM<=horizon)evs.push({d:a.rM,type:"MULAI",a});
+    if(a.rS>=T&&a.rS<=horizon)evs.push({d:a.rS,type:"SELESAI",a});
+  });
+  evs.sort((x,y)=>x.d-y.d);
+  const warns=[];
+  const dupes={};
+  acts.forEach(a=>{const k=a.deskripsi+"|"+a.r_mulai+"|"+a.r_selesai;(dupes[k]=dupes[k]||[]).push(a.no);});
+  Object.values(dupes).filter(g=>g.length>1).forEach(g=>{
+    warns.push({err:false,t:"Entri duplikat: “"+acts.find(x=>x.no===g[0]).deskripsi+"” (No. "+g.join(" & ")+")"});
+  });
+  acts.filter(a=>a.flags.includes("terlambat-mulai")).forEach(a=>
+    warns.push({err:true,t:"“"+a.deskripsi+"” belum mulai, rencana mulai "+fmtD(a.rM)+" ("+daysBetween(a.rM,T)+" hari lewat)"}));
+  acts.filter(a=>a.flags.includes("status-belum-diperbarui")).forEach(a=>
+    warns.push({err:false,t:"“"+a.deskripsi+"” sudah realisasi mulai "+fmtD(a.aM)+" — status masih “Direncanakan”"}));
+  const cats=[...new Set(acts.map(a=>a.item))];
+  const catRows=cats.map(c=>{
+    const sub=acts.filter(a=>a.item===c);
+    const D=sub.reduce((s,a)=>s+a.dur,0);
+    const p=D?sub.reduce((s,a)=>s+a.dur*a.prog,0)/D:0;
+    return `<div class="cat"><div class="cn">${esc(c)}</div><div class="ct"><i data-w="${Math.round(p*100)}"></i></div><div class="cv">${pct(p,0)}</div></div>`;
+  }).join("");
+  document.getElementById("app").innerHTML=`
+  <h1>🌾 TIMELINE PERSIAPAN <em>IRIGASI 2027</em></h1>
+  <div class="sub">${T.toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"})} • hari ke-${dayN} dari ${TOTAL_DAYS}</div>
+
+  <div class="wkbadge" style="margin-top:10px">
+    <div>
+      <div style="font-size:9px;letter-spacing:1.3px;text-transform:uppercase;color:#93a4bd;font-weight:800">Pekan berjalan</div>
+      <div class="n">KE-${cur?cur.idx+1:"–"} <small>/ 32</small></div>
+    </div>
+    <div class="r"><b>${cur?MONTHS[cur.mi].short+" "+(2026+(cur.mi>=2?1:0)):""}</b>
+      ${cur?fmtDr(cur.start,cur.end):"di luar periode"}</div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Progres realisasi keseluruhan</div>
+    <div class="big">${pct(prog)}</div>
+    <div class="bar"><i data-w="${Math.round(prog*100)}"></i></div>
+    <div style="color:#5d708c;font-size:10px">vs waktu berjalan ${pct(timeP,0)} • metode: ${method==="w"?"berbobot durasi":"rata-rata"}</div>
+    <div class="seg">
+      <button class="${method==="w"?"on":""}" data-m="w">Berbobot durasi</button>
+      <button class="${method==="avg"?"on":""}" data-m="avg">Rata-rata</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Status (${acts.length} aktivitas)</div>
+    <div class="grid2">
+      <div class="stat"><b style="color:#2dd4bf">${cnt("Berjalan")}</b><span>Berjalan</span></div>
+      <div class="stat"><b style="color:#60a5fa">${cnt("Direncanakan")}</b><span>Direncanakan</span></div>
+      <div class="stat"><b style="color:#34d399">${cnt("Selesai")}</b><span>Selesai</span></div>
+      <div class="stat"><b style="color:#f87171">${cnt("Tertunda")}</b><span>Tertunda</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Sedang berjalan (${running.length})</div>
+    ${running.length?running.map(a=>`
+      <div class="item">
+        <div class="top"><span class="nm">${esc(a.deskripsi)}</span><span class="pc">${pct(a.prog,0)}</span></div>
+        <div class="bar" style="margin:4px 0 3px"><i data-w="${Math.round(a.prog*100)}"></i></div>
+        <div class="mt"><span>${esc(a.pic)} • s/d ${fmtDs(a.rS)} ${a.rS.getFullYear()}</span><span>mulai ${a.aM?fmtDs(a.aM):"—"}</span></div>
+      </div>`).join(""):`<div style="color:#5d708c;font-size:11px">Belum ada aktivitas berjalan.</div>`}
+  </div>
+
+  ${warns.length?`<div class="card"><div class="lbl">⚠ Perlu perhatian (${warns.length})</div>
+    ${warns.map(w=>`<div class="warnbox ${w.err?"err":""}"><b>${w.err?"⏰ ":"⚠ "}${esc(w.t)}</b></div>`).join("")}</div>`:""}
+
+  <div class="card">
+    <div class="lbl">30 hari ke depan</div>
+    ${evs.length?evs.slice(0,7).map(e=>{
+      const h=daysBetween(T,e.d);
+      return `<div class="ev"><div class="cd"><b>${h===0?"H-0":"H-"+h}</b><small>${e.type==="MULAI"?"mulai":"tenggat"}</small></div>
+        <div class="t"><b>${esc(e.a.deskripsi)}</b><small>${fmtD(e.d)} • ${esc(e.a.pic)}</small></div>
+        <span class="tagm ${e.type==="MULAI"?"s":"e"}">${e.type}</span></div>`;}).join("")
+      :`<div style="color:#5d708c;font-size:11px">Tidak ada mulainya/tenggat dalam 30 hari.</div>`}
+  </div>
+
+  <div class="card">
+    <div class="lbl">Posisi di timeline</div>
+    <div class="strip">${WEEKS.map(w=>{
+      const cls=cur&&w.idx===cur.idx?"now":(w.end<T?"past":"");
+      return `<div class="${cls}" title="${MONTHS[w.mi].short} W${w.wi} • ${fmtDr(w.start,w.end)}"></div>`;}).join("")}</div>
+    <div class="mlabels"><span>Nov 26</span><span>Jan 27</span><span>Mar 27</span><span>Mei 27</span><span>Jun 27</span></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Progres per kategori</div>
+    ${catRows}
+  </div>
+
+  <div class="foot">Data live dari sheet “${esc(DATA.meta&&DATA.meta.sumber?DATA.meta.sumber:"Timeline 2027")}”.
+  Dashboard layar penuh: Deploy → Web app (lihat menu 🌾 Irigasi 2027 → Panduan).</div>`;
+  requestAnimationFrame(()=>{
+    document.querySelectorAll("[data-w]").forEach(el=>el.style.width=el.dataset.w+"%");
+  });
+  document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>{method=b.dataset.m;render();}));
+}
+function fail(msg){
+  document.getElementById("app").innerHTML=
+   `<div id="err">Gagal memuat data: ${esc(msg||"tidak diketahui")}<br><br>
+    <span style="color:#93a4bd;font-size:10.5px">Pastikan skrip terpasang di spreadsheet yang benar
+    (menu Extensions → Apps Script) dan file Code.gs + Sidebar.html + Dashboard.html sudah disimpan.</span></div>`;
+}
+if(typeof google!=="undefined"&&google.script&&google.script.run){
+  google.script.run
+    .withSuccessHandler(d=>{DATA=d;try{render();}catch(e){fail(e.message);}})
+    .withFailureHandler(e=>fail(e&&e.message))
+    .getDashboardData();
+}else{
+  fail("Sidebar harus dijalankan dari Google Sheets (menu 🌾 Irigasi 2027 → Buka Dashboard).");
+}
+</script>
+</body>
+</html>
