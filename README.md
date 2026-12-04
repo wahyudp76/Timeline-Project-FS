@@ -21,9 +21,8 @@ index.html              dashboard PWA (root situs GitHub Pages)
 manifest.webmanifest    metadata PWA (nama, ikon, warna tema)
 sw.js                   service worker (app-shell offline)
 icon-180/192/512.png    ikon PWA
-apps-script/Code.gs     skrip Apps Script (menu perbaiki dashboard, sidebar, web app + API JSONP)
-apps-script/Dashboard.html  dashboard versi Apps Script web app
-apps-script/Sidebar.html    dashboard versi sidebar Google Sheets
+apps-script/Code.gs     skrip Apps Script — API data (JSONP) + alat sheet; /exec di browser dialihkan ke GitHub Pages
+apps-script/Sidebar.html    dashboard ringkas versi sidebar Google Sheets
 ```
 
 ## Mengubah data / kode
@@ -33,6 +32,8 @@ apps-script/Sidebar.html    dashboard versi sidebar Google Sheets
    Bila URL deployment berubah, perbarui satu baris itu.
 4. **Skrip Apps Script** (bila diubah): salin ulang `apps-script/Code.gs` ke editor Apps Script,
    lalu **Deploy → Manage deployments → Version: New version** agar `/exec` memakai versi baru.
+   Apps Script **tidak lagi menyajikan UI** — hanya API data + sidebar spreadsheet.
+   UI dashboard tunggal = GitHub Pages (repo ini); tidak ada file `Dashboard.html` untuk ditempel ulang.
 
 ## Catatan keamanan
 Jangan menaruh token/API key di dalam repo. Dashboard ini hanya memanggil endpoint publik

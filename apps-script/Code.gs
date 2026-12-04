@@ -4,27 +4,35 @@
  *  Untuk spreadsheet: "TIMELINE PROJECT IRRIGATION 2027"
  * ============================================================================
  *
- *  PAKET INI TERDIRI DARI 3 FILE:
+ *  ARSITEKTUR (migrasi penuh 4 Des 2026):
+ *    • UI dashboard TUNGGAL : GitHub Pages
+ *        https://wahyudp76.github.io/Timeline-Project-FS/
+ *        (PWA: bisa dipasang ke home screen, cache offline, selalu versi terbaru)
+ *    • Apps Script INI      : API data spreadsheet (JSONP read + write-back PIN)
+ *        + alat spreadsheet (🩺 Perbaiki, 📊 Sidebar, 🔑 PIN edit web).
+ *        File Dashboard.html TIDAK LAGI DIPAKAI — membukan /exec di browser
+ *        akan dialihkan ke GitHub Pages.
+ *  FILE PAKET:
  *    1. Code.gs        (file ini — logika skrip)
- *    2. Dashboard.html (dashboard layar penuh / web app)
- *    3. Sidebar.html   (dashboard ringkas di sidebar)
+ *    2. Sidebar.html   (dashboard ringkas di sidebar)
  *
  *  CARA PASANG (±5 menit):
  *    a. Buka spreadsheet "TIMELINE PROJECT IRRIGATION 2027".
  *    b. Menu  Extensions (Ekstensi)  >  Apps Script.
  *    c. Hapus isi Code.gs bawaan, tempel SELURUH isi file Code.gs ini. Simpan.
  *    d. Di panel "Files" (kiri): klik  +  >  HTML.
- *       - Beri nama persis:  Dashboard   → tempel isi file Dashboard.html
- *       - Klik + lagi > HTML.
  *       - Beri nama persis:  Sidebar     → tempel isi file Sidebar.html
  *       (nama file TANPA akhiran .html di editor Apps Script)
+ *       (Bila sudah ada file 'Dashboard' dari pemasangan lama: boleh DIHAPUS —
+ *        UI dashboard kini tunggal di GitHub Pages.)
  *    e. Kembali ke spreadsheet, muat ulang (F5). Muncul menu "🌾 Irigasi 2027".
  *    f. Menu  🌾 Irigasi 2027  >  🩺 Perbaiki Dashboard (sekali klik)
  *       → memperbaiki sheet otomatis (aman dijalankan ulang).
  *    g. Menu  🌾 Irigasi 2027  >  📊 Buka Dashboard → dashboard di sidebar.
- *    h. Link dashboard layar penuh untuk presentasi:
+ *    h. API data (dipakai otomatis dashboard GitHub Pages):
  *       Deploy > New deployment > type "Web app" > Execute as: Me >
- *       Who has access: Anyone with the link > Deploy > buka URL /exec.
+ *       Who has access: Anyone with the link > Deploy > salin URL /exec.
+ *       Membuka URL itu di browser = dialihkan ke dashboard GitHub Pages.
  *
  *  APA YANG DIPERBAIKI OLEH "🩺 Perbaiki Dashboard":
  *    • Menghapus kolom "% RENCANA" dan "DEVIASI".
@@ -197,6 +205,9 @@ function onOpen() {
 
 const PROPERTY_PIN = 'irigasi2027_edit_pinhash_v1';
 
+/** Satu-satunya UI dashboard (GitHub Pages). Apps Script = API data + alat spreadsheet. */
+const DASHBOARD_URL = 'https://wahyudp76.github.io/Timeline-Project-FS/';
+
 const EDIT_FIELDS = {
   pic:        { header: 'PIC',               tipe: 'teks',    max: 100 },
   prioritas:  { header: 'PRIORITAS',         tipe: 'pilihan', opsi: ['Tinggi', 'Sedang', 'Rendah'] },
@@ -226,7 +237,7 @@ function parseTanggal_(s) {
  * Inti penulisan: ubah SATU field milik SATU aktivitas (dicari lewat kolom NO).
  * Semua rumus turunan di sheet (DURASI, % REALISASI, grid pekan R/A/T, KPI,
  * ringkasan, grafik) ikut ter-update otomatis karena berbasis formula.
- * Dipakai oleh google.script.run (Dashboard.html) dan doGet ?action=update (JSONP).
+ * Dipakai doGet ?action=update (JSONP dari dashboard GitHub Pages).
  * Balasan: {ok:true, pesan, perubahan:[{field,nilai}]} atau {ok:false, err, pesan}.
  */
 function simpanEditWeb(no, field, nilai, pin) {
@@ -383,14 +394,17 @@ function tampilkanPanduan() {
     '  <li style="margin-bottom:6px"><b>📊 Buka Dashboard</b> — dashboard interaktif di sidebar: pekan berjalan ke-N dari 32, progres per aktivitas, status, 30 hari ke depan, dsb. Data selalu live dari sheet.</li>',
     '  <li style="margin-bottom:6px"><b>🔑 PIN edit web</b> — kelola PIN untuk mode ✏️ Edit di dashboard (ubah status/tanggal/PIC langsung dari web, tersimpan ke sheet).</li>',
     '</ol>',
-    '<p style="margin:0 0 6px"><b>Link dashboard layar penuh (untuk presentasi):</b></p>',
+    '<p style="margin:0 0 6px"><b>Dashboard layar penuh (satu-satunya UI resmi):</b></p>',
+    '<p style="margin:0 0 12px"><a href="https://wahyudp76.github.io/Timeline-Project-FS/" style="color:#1a73e8;font-weight:600">https://wahyudp76.github.io/Timeline-Project-FS/</a><br>' +
+    '<span style="color:#5d708c;font-size:11.5px">Di-hosting di GitHub Pages — selalu versi terbaru &amp; bisa dipasang sebagai aplikasi (Add to Home Screen). UI tidak lagi dikelola dari Apps Script.</span></p>',
+    '<p style="margin:0 0 6px"><b>API data Apps Script (sambungan dashboard):</b></p>',
     '<ol style="margin:0 0 12px 18px;padding:0">',
     '  <li>Deploy &gt; <b>New deployment</b></li>',
     '  <li>Pilih type: <b>Web app</b></li>',
     '  <li>Execute as: <b>Me</b> — Who has access: <b>Anyone with the link</b> (atau sesuai kebutuhan)</li>',
-    '  <li>Klik <b>Deploy</b>, salin URL yang berakhiran <b>/exec</b>, buka di browser. Dashboard membaca data terbaru setiap kali dibuka.</li>',
+    '  <li>Klik <b>Deploy</b>, salin URL yang berakhiran <b>/exec</b>. URL ini dipakai dashboard (JSONP); membukanya di browser akan dialihkan ke GitHub Pages.</li>',
     '</ol>',
-    '<p style="margin:0;color:#5d708c;font-size:11.5px">Catatan: file HTML harus bernama persis <b>Dashboard</b> dan <b>Sidebar</b> di editor Apps Script. Bila data belum muncul, muat ulang halaman.</p>',
+    '<p style="margin:0;color:#5d708c;font-size:11.5px">Catatan: satu-satunya file HTML yang dibutuhkan di editor Apps Script adalah <b>Sidebar</b>. File <b>Dashboard</b> versi lama boleh dihapus — UI dashboard kini dikelola sepenuhnya di repo GitHub.</p>',
     '</div>'
   ].join('');
   SpreadsheetApp.getUi().showModalDialog(
@@ -399,11 +413,12 @@ function tampilkanPanduan() {
 }
 
 /**
- * Menyajikan dashboard penuh sebagai Web App.
- * Mode API (untuk PWA/hosting eksternal — melewati batas CORS via <script>):
+ * Apps Script = API data murni (tidak lagi menyajikan UI HTML).
+ * Mode API (dipakai dashboard GitHub Pages — melewati batas CORS via <script>):
  *   ?callback=nama  -> JSONP data dashboard
  *   ?callback=nama&action=update&no=..&field=..&value=..&pin=..
  *                    -> JSONP hasil simpan edit (nilai "" dikirim sebagai __KOSONG__)
+ * Akses browser (tanpa callback) -> dialihkan ke UI dashboard tunggal di GitHub Pages.
  */
 function doGet(e) {
   const p = (e && e.parameter) || {};
@@ -421,12 +436,27 @@ function doGet(e) {
       .createTextOutput(cb + '(' + JSON.stringify(getDashboardData()) + ');')
       .setMimeType(ContentService.MimeType.JAVASCRIPT);
   }
-  return HtmlService.createHtmlOutputFromFile('Dashboard')
-    .setTitle('Timeline Persiapan Irigasi 2027 — Dashboard')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  /* Browser: alihkan ke UI resmi tunggal — file HTML 'Dashboard' tidak lagi diperlukan. */
+  const url = DASHBOARD_URL;
+  return HtmlService.createHtmlOutput(
+    '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">' +
+    '<meta http-equiv="refresh" content="0;url=' + url + '">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<title>Dashboard Irigasi 2027 — Mengalihkan…</title></head>' +
+    '<body style="font-family:system-ui,sans-serif;background:#070d1a;color:#e8eef8;' +
+    'display:grid;place-items:center;min-height:100vh;margin:0">' +
+    '<div style="text-align:center;padding:24px;max-width:440px">' +
+    '<p style="font-size:34px;margin:0 0 10px">🌾</p>' +
+    '<p style="font-size:15px;margin:0 0 6px">Dashboard kini tinggal di GitHub Pages.</p>' +
+    '<p style="font-size:13px;color:#93a4bd;margin:0 0 14px">' +
+    'Mengalihkan dalam beberapa detik. Apps Script ini hanya berfungsi sebagai API data.</p>' +
+    '<a href="' + url + '" style="color:#2dd4bf;font-size:13.5px;font-weight:600">Buka Dashboard →</a>' +
+    '</div>' +
+    '<script>location.replace("' + url + '");<\/script></body></html>')
+    .setTitle('Dashboard Irigasi 2027');
 }
 
-/** Dipanggil Dashboard.html & Sidebar.html melalui google.script.run. */
+/** Dipanggil dashboard GitHub Pages (JSONP) & Sidebar.html (google.script.run). */
 function getDashboardData() {
   const sh = getSheet_();
   let pinDiset = false;
