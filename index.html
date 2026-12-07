@@ -366,6 +366,21 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
   .card,.kpi{break-inside:avoid; border:1px solid #ccc}
   .gantt-scroll{overflow:visible}
 }
+
+/* Navigasi berdasarkan fungsi */
+.dashboard-nav{display:flex; gap:8px; overflow-x:auto; padding:6px 0 12px; margin-bottom:8px; scrollbar-width:thin; -webkit-overflow-scrolling:touch}
+.dashboard-tab{flex:0 0 auto; border:1px solid var(--line2); border-radius:11px; background:var(--card); color:var(--muted); padding:10px 15px; font:inherit; font-weight:700; cursor:pointer; white-space:nowrap}
+.dashboard-tab:hover,.dashboard-tab:focus-visible{border-color:var(--teal); color:var(--txt)}
+.dashboard-tab[aria-selected="true"]{background:rgba(45,212,191,.15); color:var(--teal); border-color:var(--teal)}
+.dashboard-tab:focus-visible{outline:2px solid var(--cyan); outline-offset:2px}
+.tab-panel[hidden]{display:none !important}
+.tab-intro{display:flex; justify-content:space-between; gap:10px; align-items:center; margin:0 0 15px; color:var(--muted); font-size:12px; flex-wrap:wrap}
+.tab-intro strong{color:var(--txt); font-size:16px}
+.active-filter{border:1px solid rgba(251,191,36,.3); background:rgba(251,191,36,.08); border-radius:10px; padding:10px 12px; margin:0 0 14px; color:var(--txt); display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+.active-filter[hidden]{display:none}
+.active-filter span{flex:1; min-width:200px}
+@media (max-width:600px){.dashboard-nav{margin-right:-10px}.dashboard-tab{padding:9px 12px;font-size:12px}.tab-intro strong{font-size:15px}}
+
 </style>
 </head>
 <body>
@@ -406,11 +421,25 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
 
   <div id="syncState" class="card" role="status" style="padding:12px 16px">Memuat data spreadsheet…</div>
 
+  <nav class="dashboard-nav" role="tablist" aria-label="Bagian dashboard">
+    <button class="dashboard-tab" role="tab" id="tab-ringkasan" aria-controls="panel-ringkasan" aria-selected="true" tabindex="0" data-tab="ringkasan">Ringkasan</button>
+    <button class="dashboard-tab" role="tab" id="tab-jadwal" aria-controls="panel-jadwal" aria-selected="false" tabindex="-1" data-tab="jadwal">Jadwal &amp; Milestone</button>
+    <button class="dashboard-tab" role="tab" id="tab-aktivitas" aria-controls="panel-aktivitas" aria-selected="false" tabindex="-1" data-tab="aktivitas">Detail Aktivitas</button>
+    <button class="dashboard-tab" role="tab" id="tab-analisis" aria-controls="panel-analisis" aria-selected="false" tabindex="-1" data-tab="analisis">Analisis</button>
+    <button class="dashboard-tab" role="tab" id="tab-riwayat" aria-controls="panel-riwayat" aria-selected="false" tabindex="-1" data-tab="riwayat">Kualitas &amp; Riwayat</button>
+  </nav>
+  <div class="active-filter" id="globalFilter" hidden><span>Filter aktif memengaruhi seluruh tab. Lihat atau ubah filter di Detail Aktivitas.</span><button type="button" class="btn" id="goFilter">Lihat filter</button><button type="button" class="btn" id="clearFilter">Reset filter</button></div>
+<div class="tab-panel" id="panel-ringkasan" role="tabpanel" aria-labelledby="tab-ringkasan">
+  <div class="tab-intro"><strong>Ringkasan proyek</strong><span>Gambaran utama dan hal yang perlu ditindaklanjuti.</span></div>
   <!-- ================= KPI ================= -->
   <section class="kpis" id="kpis"></section>
 
   <section class="card"><div class="card-h"><h2><span class="dot"></span>Perlu Tindakan</h2><span class="hint">Terlambat, jatuh tempo 7 hari, tanpa PIC, dan kualitas data</span></div><div id="actionPanel"></div></section>
   <section class="card"><div class="card-h"><h2><span class="dot"></span>Progres Aktual vs Rencana</h2><span class="hint">Aktual diisi oleh pelaksana; kosong berarti belum dilaporkan, bukan 0%</span></div><div id="actualPanel"></div></section>
+
+</div>
+<div class="tab-panel" id="panel-jadwal" role="tabpanel" aria-labelledby="tab-jadwal" hidden>
+  <div class="tab-intro"><strong>Jadwal &amp; milestone</strong><span>Lihat rentang waktu, target, dan agenda terdekat.</span></div>
   <section class="card"><div class="card-h"><h2><span class="dot"></span>Milestone Proyek</h2><span class="hint">Sumber: tab Milestone di spreadsheet</span></div><div id="milestonePanel"></div></section>
   <!-- ================= WEEK STRIP ================= -->
   <section class="card">
@@ -443,6 +472,56 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
     <p class="hint" style="margin-top:8px" id="ganttHint"></p>
   </section>
 
+    <section class="card">
+      <div class="card-h"><h2><span class="dot"></span>30 Hari ke Depan</h2><span class="hint">mulai & tenggat terdekat</span></div>
+      <div id="next30"></div>
+    </section>
+
+</div>
+<div class="tab-panel" id="panel-aktivitas" role="tabpanel" aria-labelledby="tab-aktivitas" hidden>
+  <div class="tab-intro"><strong>Detail aktivitas</strong><span>Cari, filter, dan edit aktivitas pada tabel.</span></div>
+  <!-- ================= TABLE ================= -->
+  <section class="card">
+    <div class="card-h">
+      <h2><span class="dot"></span>Detail Aktivitas <span class="hint" id="tblCount"></span></h2>
+      <span class="hint">Klik ✏️ di tiap baris untuk edit langsung ke spreadsheet • estimasi berbasis waktu • laporan progres aktual ada di panel khusus</span>
+    </div>
+    <div class="toolbar">
+      <div class="search">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="q" type="text" placeholder="Cari aktivitas, PIC, kategori…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly>
+      </div>
+      <div class="chips" id="catChips"></div>
+      <div class="chips" id="stsChips"></div>
+      <div class="chips" id="prioChips"></div>
+      <button class="chip chip-reset" id="btnReset" style="display:none">✕ Reset filter</button>
+    </div>
+    <div class="tbl-scroll">
+      <table>
+        <thead><tr>
+          <th class="sortable" data-k="no">No</th>
+          <th class="sortable" data-k="deskripsi">Aktivitas</th>
+          <th>PIC</th>
+          <th class="sortable" data-k="r_mulai">Rencana Mulai</th>
+          <th>Rencana Selesai</th>
+          <th>Durasi</th>
+          <th>Realisasi Mulai</th>
+          <th>Realisasi Selesai</th>
+          <th class="sortable" data-k="prog">% Estimasi waktu</th>
+          <th>Status</th>
+          <th>Prioritas</th>
+          <th>Kondisi</th>
+          <th class="aksi-th" title="Edit aktivitas">Aksi</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+
+</div>
+<div class="tab-panel" id="panel-analisis" role="tabpanel" aria-labelledby="tab-analisis" hidden>
+  <div class="tab-intro"><strong>Analisis proyek</strong><span>Distribusi status serta estimasi waktu dan beban kerja.</span></div>
   <!-- ================= CATEGORY + DONUT ================= -->
   <div class="grid-2">
     <section class="card">
@@ -494,57 +573,19 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
     <div class="pic-insights" id="picInsights"></div>
   </section>
 
-  <!-- ================= TABLE ================= -->
-  <section class="card">
-    <div class="card-h">
-      <h2><span class="dot"></span>Detail Aktivitas <span class="hint" id="tblCount"></span></h2>
-      <span class="hint">Klik ✏️ di tiap baris untuk edit langsung ke spreadsheet • estimasi berbasis waktu • laporan progres aktual ada di panel khusus</span>
-    </div>
-    <div class="toolbar">
-      <div class="search">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <input id="q" type="text" placeholder="Cari aktivitas, PIC, kategori…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly>
-      </div>
-      <div class="chips" id="catChips"></div>
-      <div class="chips" id="stsChips"></div>
-      <div class="chips" id="prioChips"></div>
-      <button class="chip chip-reset" id="btnReset" style="display:none">✕ Reset filter</button>
-    </div>
-    <div class="tbl-scroll">
-      <table>
-        <thead><tr>
-          <th class="sortable" data-k="no">No</th>
-          <th class="sortable" data-k="deskripsi">Aktivitas</th>
-          <th>PIC</th>
-          <th class="sortable" data-k="r_mulai">Rencana Mulai</th>
-          <th>Rencana Selesai</th>
-          <th>Durasi</th>
-          <th>Realisasi Mulai</th>
-          <th>Realisasi Selesai</th>
-          <th class="sortable" data-k="prog">% Estimasi waktu</th>
-          <th>Status</th>
-          <th>Prioritas</th>
-          <th>Kondisi</th>
-          <th class="aksi-th" title="Edit aktivitas">Aksi</th>
-        </tr></thead>
-        <tbody id="tbody"></tbody>
-      </table>
-    </div>
-  </section>
 
-  <!-- ================= INSIGHTS + NEXT 30 ================= -->
-  <div class="grid-2">
+</div>
+<div class="tab-panel" id="panel-riwayat" role="tabpanel" aria-labelledby="tab-riwayat" hidden>
+  <div class="tab-intro"><strong>Kualitas data &amp; riwayat</strong><span>Catatan pemeriksaan dan perubahan yang tercatat.</span></div>
     <section class="card">
       <div class="card-h"><h2><span class="dot"></span>Catatan & Perbaikan Data</h2><span class="hint">terdeteksi otomatis</span></div>
       <div id="insights"></div>
     </section>
-    <section class="card">
-      <div class="card-h"><h2><span class="dot"></span>30 Hari ke Depan</h2><span class="hint">mulai & tenggat terdekat</span></div>
-      <div id="next30"></div>
-    </section>
-  </div>
+
 
   <section class="card"><div class="card-h"><h2><span class="dot"></span>Riwayat Perubahan</h2><span class="hint">Nama pelapor belum terverifikasi • 30 catatan terakhir • edit massal, API eksternal dan perubahan sebelum fitur aktif tidak tercatat</span></div><div id="historyPanel"></div></section>
+
+</div>
   <footer>
     Dashboard interaktif <b>TIMELINE PROJECT IRRIGATION 2027</b> — data dibaca langsung dari spreadsheet (snapshot cadangan: 3 Desember 2026).<br>
     Estimasi dihitung dari tanggal; progres aktual dilaporkan PIC.
@@ -1109,6 +1150,7 @@ function renderChips(){
   document.querySelectorAll(".chip[data-t]").forEach(ch=>ch.addEventListener("click",()=>{ toggleSet(state[ch.dataset.t],ch.dataset.v); renderAll(); }));
   const active=state.q||state.cats.size||state.sts.size||state.prios.size;
   document.getElementById("btnReset").style.display=active?"":"none";
+  document.getElementById("globalFilter").hidden=!active;
 }
 document.getElementById("q").addEventListener("input",e=>{ state.q=e.target.value.trim(); renderAll(true); });
 /* ===== Anti autofill browser pada kolom cari =====
@@ -1122,8 +1164,7 @@ function bersihkanKolomCari(){
   const q = document.getElementById("q");
   if (!q) return;
   if (document.activeElement === q) return;   /* jangan sapu saat user sedang mengetik */
-  state.q = "";
-  if (q.value !== "") q.value = "";
+  if (q.value !== state.q) q.value = state.q;
   renderTable();
 }
 function syncKolomCari(){ const q=document.getElementById("q"); if(q && q.value!==state.q) q.value=state.q; }
@@ -1262,6 +1303,7 @@ function renderAll(skipChips){
   renderKPI(); renderNewPanels(); renderStrip(); renderGantt(); renderCats(); renderDonut(); renderWorkload(); renderPics(); renderTable();
   const active=state.q||state.cats.size||state.sts.size||state.prios.size;
   document.getElementById("btnReset").style.display=active?"":"none";
+  document.getElementById("globalFilter").hidden=!active;
 }
 
 /* Panel operasional baru. Teks dari sheet selalu di-escape. */
@@ -1492,6 +1534,34 @@ document.getElementById("emSimpan").addEventListener("click", async function(){
   btn.disabled=false;
   tutupModal();
 });
+
+
+/* Navigasi tab: tautan hash dapat dibagikan, filter tetap berlaku lintas tab. */
+(function(){
+  const tabs=Array.from(document.querySelectorAll('.dashboard-tab'));
+  function pilih(name,updateHash,focus){
+    const selected=tabs.find(t=>t.dataset.tab===name)||tabs[0];
+    tabs.forEach(t=>{
+      const on=t===selected;
+      t.setAttribute('aria-selected',String(on)); t.tabIndex=on?0:-1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden=!on;
+    });
+    if(updateHash && location.hash!=='#'+selected.dataset.tab) history.replaceState(null,'','#'+selected.dataset.tab);
+    if(focus) selected.focus();
+  }
+  tabs.forEach((t,i)=>{
+    t.addEventListener('click',()=>pilih(t.dataset.tab,true,false));
+    t.addEventListener('keydown',e=>{
+      let n;if(e.key==='ArrowRight')n=(i+1)%tabs.length;else if(e.key==='ArrowLeft')n=(i+tabs.length-1)%tabs.length;
+      else if(e.key==='Home')n=0;else if(e.key==='End')n=tabs.length-1;else return;
+      e.preventDefault();pilih(tabs[n].dataset.tab,true,true);
+    });
+  });
+  window.addEventListener('hashchange',()=>pilih(location.hash.slice(1),false,false));
+  document.getElementById('goFilter').addEventListener('click',()=>pilih('aktivitas',true,false));
+  document.getElementById('clearFilter').addEventListener('click',()=>document.getElementById('btnReset').click());
+  pilih(location.hash.slice(1),false,false);
+})();
 
 /* ================= BOOT ================= */
 function boot(data){
