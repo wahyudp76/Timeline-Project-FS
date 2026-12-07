@@ -844,7 +844,7 @@ const CAT_ORDER = ["UNIT","Tool Kit","TRANSPORT","Traktor","TRAINING","Sparepart
 const SLUG = s => s.replace(/[^A-Za-z]/g,"");
 function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
 function isoD(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
-function pdSafe(s){ s=String(s==null?"":s).trim(); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? pd(s) : null; }
+function pdSafe(s){ s=String(s==null?"":s).trim(); if(!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null; const d=pd(s); return isoD(d)===s ? d : null; }
 
 function pd(s){ const [y,m,d]=s.split("-").map(Number); return new Date(y,m-1,d); }
 function today(){ const n=new Date(); return new Date(n.getFullYear(),n.getMonth(),n.getDate()); }
@@ -1485,7 +1485,7 @@ function renderAll(skipChips){
 const API_URL = "https://script.google.com/macros/s/AKfycbxMBkPLBiibdo7pNl110XAEantA0_ADHa4M3WXui5YwEUrjxIFNSDauy1a3eKc5jRfmQQ/exec";
 const PIN_KEY = "irigasi2027_pin";
 let EDIT_BUSY = false, PIN_DISSET = null;
-let __cbn = 0;
+let __cbn = 0, DATA_REQUEST = 0;
 
 function isGas(){
   return typeof google!=="undefined" && google.script && google.script.run && google.script.run.getDashboardData;
@@ -1496,9 +1496,10 @@ function jsonpCall(base, extra, ms){
     const name = "__irigasiCb" + (++__cbn);
     const s = document.createElement("script");
     let done = false;
-    const t = setTimeout(function(){ if(!done){ done=true; s.remove(); rej(new Error("timeout")); } }, ms||12000);
-    window[name] = function(d){ if(done) return; done=true; clearTimeout(t); s.remove(); res(d); };
-    s.onerror = function(){ if(!done){ done=true; clearTimeout(t); s.remove(); rej(new Error("network")); } };
+    function cleanup(){ clearTimeout(t); s.remove(); delete window[name]; }
+    const t = setTimeout(function(){ if(!done){ done=true; cleanup(); rej(new Error("timeout")); } }, ms||12000);
+    window[name] = function(d){ if(done) return; done=true; cleanup(); res(d); };
+    s.onerror = function(){ if(!done){ done=true; cleanup(); rej(new Error("network")); } };
     s.src = base + "?callback=" + name + (extra||"");
     (document.head||document.documentElement).appendChild(s);
   });
@@ -1524,7 +1525,7 @@ function askPin(registrasi){
       : "Masukkan <b>PIN edit web</b> untuk menyimpan perubahan ke spreadsheet.";
     inp.value=""; wrap.style.display="flex";
     setTimeout(function(){ try{ inp.focus(); }catch(e){} }, 60);
-    function done(v){ wrap.style.display="none"; okB.onclick=batalB.onclick=null; inp.onkeydown=null; res(v); }
+    function done(v){ wrap.style.display="none"; document.getElementById("pinOk").onclick=null; document.getElementById("pinBatal").onclick=null; inp.onkeydown=null; res(v); }
     function batalB(){ done(null); }
     function okB(){
       const v=inp.value.trim();
@@ -1581,24 +1582,28 @@ async function simpanPerubahan(no, perubahan){
       else { galat = res || {pesan:"Gagal menyimpan."}; break; }
     }
   } finally { EDIT_BUSY = false; }
-  if (galat && galat.err!=="batal") toast("⛔ <b>Gagal menyimpan</b> — "+esc(galat.pesan||"coba lagi."), "err", 6000);
   if (sukses){
-    toast("✓ <b>Tersimpan ke spreadsheet</b>"+(sukses>1?" ("+sukses+" perubahan)":"")+" — memuat ulang data…","ok");
-    muatUlangData();
+    toast("Memuat ulang data setelah "+sukses+" perubahan tersimpan…","warn",8000);
+    const terbaru = await muatUlangData();
+    if(galat) toast("⚠ <b>Hanya "+sukses+" dari "+perubahan.length+" perubahan tersimpan.</b> "+esc(galat.err==="batal"?"Penyimpanan dibatalkan.":galat.pesan||"Perubahan berikutnya gagal.")+(terbaru?"":" Data terbaru belum dapat dimuat."),"err",10000);
+    else if(terbaru) toast("✓ <b>Tersimpan ke spreadsheet</b> ("+sukses+" perubahan).","ok");
+    else toast("⚠ Perubahan tersimpan, tetapi data terbaru gagal dimuat. Coba Sync.","err",8000);
   } else if (galat && galat.err!=="batal"){
-    renderTable(); /* kembalikan tampilan ke data tersimpan */
+    toast("⛔ <b>Gagal menyimpan</b> — "+esc(galat.pesan||"coba lagi."), "err", 6000);
+    renderTable();
   }
 }
 function muatUlangData(){
+  const requestId = ++DATA_REQUEST;
   return new Promise(function(resolve){
     if (isGas()){
       google.script.run
-        .withSuccessHandler(function(d){ boot(d); resolve(d); })
+        .withSuccessHandler(function(d){ if(requestId!==DATA_REQUEST){ resolve(null); return; } if(!d || !Array.isArray(d.activities)){ toast("Data spreadsheet tidak valid; tampilan terakhir dipertahankan.","err"); resolve(null); return; } boot(d); resolve(d); })
         .withFailureHandler(function(){ toast("Gagal memuat ulang data.","err"); resolve(null); })
         .getDashboardData();
     } else {
       jsonpCall(API_URL,"",15000)
-        .then(function(d){ boot(d); resolve(d); })
+        .then(function(d){ if(requestId!==DATA_REQUEST){ resolve(null); return; } if(!d || !Array.isArray(d.activities)){ toast("Data spreadsheet tidak valid; tampilan terakhir dipertahankan.","err"); resolve(null); return; } boot(d); resolve(d); })
         .catch(function(){ toast("Gagal memuat ulang data (offline?).","err"); resolve(null); });
     }
   });
@@ -1631,7 +1636,7 @@ function bukaModal(a){
 function tutupModal(){ document.getElementById("editWrap").style.display="none"; MODAL_NO=null; }
 document.getElementById("emBatal").addEventListener("click", tutupModal);
 document.getElementById("editWrap").addEventListener("click", function(e){ if(e.target===this) tutupModal(); });
-document.addEventListener("keydown", function(e){ if(e.key==="Escape"){ tutupModal(); document.getElementById("pinWrap").style.display="none"; } });
+document.addEventListener("keydown", function(e){ if(e.key!=="Escape") return; if(document.getElementById("pinWrap").style.display==="flex"){ document.getElementById("pinBatal").click(); return; } tutupModal(); });
 document.getElementById("emSimpan").addEventListener("click", async function(){
   if (MODAL_NO==null) return;
   const a = ACTS.find(function(x){ return x.no===MODAL_NO; });
@@ -1662,7 +1667,7 @@ document.getElementById("emSimpan").addEventListener("click", async function(){
 
 /* ================= BOOT ================= */
 function boot(data){
-  RAW = (data && Array.isArray(data.activities) && data.activities.length) ? data : EMBEDDED;
+  RAW = (data && Array.isArray(data.activities)) ? data : EMBEDDED;
   PIN_DISSET = (data && data.meta && typeof data.meta.pinDiset==="boolean") ? data.meta.pinDiset : null;
   compute();
   renderHeader();
@@ -1672,15 +1677,19 @@ function boot(data){
     f.innerHTML = "Data dibaca langsung dari spreadsheet <b>"+esc(RAW.meta.sumber||"")+"</b> saat dashboard dibuka ("+fmtD(TODAY)+")."+ 
       "<br>Progres realisasi, pekan berjalan, dan garis “hari ini” dihitung otomatis dari tanggal saat dashboard dibuka."+
       "<br>Ubah progres kapan saja: klik tombol ✏️ pada baris aktivitas — tersimpan langsung ke spreadsheet.";
+  } else if(f){
+    f.textContent = "Mode cadangan/offline: data snapshot dapat kedaluwarsa. Sambungkan internet lalu tekan Sync untuk data terbaru.";
   }
 }
+const initialRequest = ++DATA_REQUEST;
+function bootAwal(d){ if(initialRequest===DATA_REQUEST) boot(d); }
 if (isGas()) {
   google.script.run
-    .withSuccessHandler(boot)
-    .withFailureHandler(function(){ boot(EMBEDDED); })
+    .withSuccessHandler(bootAwal)
+    .withFailureHandler(function(){ bootAwal(EMBEDDED); })
     .getDashboardData();
 } else {
-  jsonpCall(API_URL, "", 12000).then(boot).catch(function(){ boot(EMBEDDED); });
+  jsonpCall(API_URL, "", 12000).then(bootAwal).catch(function(){ bootAwal(EMBEDDED); });
 }
 if (typeof navigator!=="undefined" && "serviceWorker" in navigator && location.protocol.indexOf("http")===0) {
   navigator.serviceWorker.register("sw.js").catch(function(){});

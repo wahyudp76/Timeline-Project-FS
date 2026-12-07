@@ -1,5 +1,5 @@
 /* Service worker minimal untuk dashboard Irigasi 2027 (app-shell offline). */
-const CACHE = "irigasi2027-v7";
+const CACHE = "irigasi2027-v8";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest",
                 "./icon-16.png", "./icon-32.png", "./icon-180.png",
                 "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
@@ -8,7 +8,7 @@ self.addEventListener("install", function (e) {
 });
 self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
-    return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+    return Promise.all(ks.filter(function (k) { return k.startsWith("irigasi2027-") && k !== CACHE; }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
 self.addEventListener("fetch", function (e) {
@@ -21,11 +21,16 @@ self.addEventListener("fetch", function (e) {
   var opts = (req.mode === "navigate" || req.destination === "document") ? { cache: "reload" } : undefined;
   e.respondWith(
     fetch(req, opts).then(function (r) {
-      var copy = r.clone();
-      caches.open(CACHE).then(function (c) { return c.put(req, copy); }).catch(function () {});
+      if (r.ok) {
+        var copy = r.clone();
+        caches.open(CACHE).then(function (c) { return c.put(req, copy); }).catch(function () {});
+      }
       return r;
     }).catch(function () {
-      return caches.match(req).then(function (m) { return m || caches.match("./index.html"); });
+      return caches.match(req).then(function (m) {
+        if (m) return m;
+        return (req.mode === "navigate" || req.destination === "document") ? caches.match("./index.html") : Response.error();
+      });
     })
   );
 });
