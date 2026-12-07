@@ -384,7 +384,7 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
       </div>
       <div>
         <h1>TIMELINE PERSIAPAN <em>IRIGASI 2027</em></h1>
-        <p>Periode November 2026 – Juni 2027 &nbsp;•&nbsp; <span id="hdrActs">17</span> aktivitas &nbsp;•&nbsp; Dashboard progres realisasi</p>
+        <p>Periode November 2026 – Juni 2027 &nbsp;•&nbsp; <span id="hdrActs">17</span> aktivitas &nbsp;•&nbsp; Dashboard estimasi waktu dan laporan aktual</p>
         <div class="pills">
           <span class="pill ok">✓ Irigasi 2026 selesai — musim hujan</span>
           <span class="pill focus">◎ Fokus: persiapan musim irigasi 2027</span>
@@ -404,9 +404,14 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
     </div>
   </header>
 
+  <div id="syncState" class="card" role="status" style="padding:12px 16px">Memuat data spreadsheet…</div>
+
   <!-- ================= KPI ================= -->
   <section class="kpis" id="kpis"></section>
 
+  <section class="card"><div class="card-h"><h2><span class="dot"></span>Perlu Tindakan</h2><span class="hint">Terlambat, jatuh tempo 7 hari, tanpa PIC, dan kualitas data</span></div><div id="actionPanel"></div></section>
+  <section class="card"><div class="card-h"><h2><span class="dot"></span>Progres Aktual vs Rencana</h2><span class="hint">Aktual diisi oleh pelaksana; kosong berarti belum dilaporkan, bukan 0%</span></div><div id="actualPanel"></div></section>
+  <section class="card"><div class="card-h"><h2><span class="dot"></span>Milestone Proyek</h2><span class="hint">Sumber: tab Milestone di spreadsheet</span></div><div id="milestonePanel"></div></section>
   <!-- ================= WEEK STRIP ================= -->
   <section class="card">
     <div class="card-h">
@@ -425,10 +430,10 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
   <!-- ================= GANTT ================= -->
   <section class="card">
     <div class="card-h">
-      <h2><span class="dot"></span>Timeline Gantt — Rencana vs Realisasi</h2>
+      <h2><span class="dot"></span>Timeline Gantt — Rencana vs Estimasi Waktu</h2>
       <div class="legend">
         <span class="lg-plan"><i></i>Rencana</span>
-        <span class="lg-real"><i></i>Realisasi (s/d hari ini)</span>
+        <span class="lg-real"><i></i>Estimasi waktu sejak mulai</span>
         <span class="lg-week"><i></i>Pekan berjalan</span>
         <span class="lg-now"><i></i>Hari ini</span>
         <span style="color:var(--faint)">• titik warna = prioritas (merah=Tinggi, kuning=Sedang)</span>
@@ -442,7 +447,7 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
   <div class="grid-2">
     <section class="card">
       <div class="card-h">
-        <h2><span class="dot"></span>Progres per Kategori</h2>
+        <h2><span class="dot"></span>Estimasi Waktu per Kategori</h2>
         <span class="hint" id="catMethodHint">metode: berbobot durasi — klik kategori untuk memfilter</span>
       </div>
       <div id="cats"></div>
@@ -476,7 +481,7 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
   <!-- ================= PER PIC ================= -->
   <section class="card">
     <div class="card-h">
-      <h2><span class="dot"></span>Progres per PIC</h2>
+      <h2><span class="dot"></span>Estimasi Waktu per PIC</h2>
       <span class="hint">Agregat otomatis dari Detail Aktivitas • mengikuti filter aktif • arahkan kursor ke baris untuk rincian</span>
     </div>
     <div class="pic-wrap" id="picWrap"></div>
@@ -493,7 +498,7 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
   <section class="card">
     <div class="card-h">
       <h2><span class="dot"></span>Detail Aktivitas <span class="hint" id="tblCount"></span></h2>
-      <span class="hint">Klik ✏️ di tiap baris untuk edit langsung ke spreadsheet • % Realisasi dihitung ulang dari tanggal aktual</span>
+      <span class="hint">Klik ✏️ di tiap baris untuk edit langsung ke spreadsheet • estimasi berbasis waktu • laporan progres aktual ada di panel khusus</span>
     </div>
     <div class="toolbar">
       <div class="search">
@@ -516,7 +521,7 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
           <th>Durasi</th>
           <th>Realisasi Mulai</th>
           <th>Realisasi Selesai</th>
-          <th class="sortable" data-k="prog">% Realisasi</th>
+          <th class="sortable" data-k="prog">% Estimasi waktu</th>
           <th>Status</th>
           <th>Prioritas</th>
           <th>Kondisi</th>
@@ -539,9 +544,10 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
     </section>
   </div>
 
+  <section class="card"><div class="card-h"><h2><span class="dot"></span>Riwayat Perubahan</h2><span class="hint">Nama pelapor belum terverifikasi • 30 catatan terakhir • edit massal, API eksternal dan perubahan sebelum fitur aktif tidak tercatat</span></div><div id="historyPanel"></div></section>
   <footer>
     Dashboard interaktif <b>TIMELINE PROJECT IRRIGATION 2027</b> — data dibaca langsung dari spreadsheet (snapshot cadangan: 3 Desember 2026).<br>
-    Progres realisasi, pekan berjalan, dan garis "hari ini" dihitung otomatis dari tanggal saat dashboard dibuka.
+    Estimasi dihitung dari tanggal; progres aktual dilaporkan PIC.
   </footer>
 </div>
 
@@ -564,6 +570,12 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
       <div class="f-row"><label for="f_prioritas">Prioritas</label><select id="f_prioritas">
         <option>Tinggi</option><option>Sedang</option><option>Rendah</option>
       </select></div>
+      <div class="f-row"><label for="f_progres_aktual">Progres aktual (%) — 0 hingga 100</label><input id="f_progres_aktual" type="number" min="0" max="100" step="0.1" placeholder="Belum dilaporkan"></div>
+      <div class="f-row"><label for="f_pic_tindak_lanjut">PIC tindak lanjut</label><input id="f_pic_tindak_lanjut" maxlength="100"></div>
+      <div class="f-row full"><label for="f_kendala">Kendala</label><textarea id="f_kendala" maxlength="300"></textarea></div>
+      <div class="f-row full"><label for="f_tindak_lanjut">Tindak lanjut</label><textarea id="f_tindak_lanjut" maxlength="300"></textarea></div>
+      <div class="f-row"><label for="f_target_tindak_lanjut">Target tindak lanjut</label><input id="f_target_tindak_lanjut" type="date"></div>
+      <div class="f-row"><label for="f_pelapor">Nama pelapor (tidak diverifikasi)</label><input id="f_pelapor" maxlength="100" placeholder="Nama Anda"></div>
       <div class="f-row full"><label for="f_keterangan">Keterangan / Catatan Lapangan</label><textarea id="f_keterangan" maxlength="300" autocomplete="off" spellcheck="false" placeholder="mis. material sudah tiba, pengerjaan mulai Senin…"></textarea></div>
     </div>
     <div class="m-actions">
@@ -593,237 +605,7 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
 <script>
 "use strict";
 /* ================= DATA (snapshot spreadsheet, 3 Des 2026) ================= */
-const EMBEDDED = {
- "meta": {
-  "judul": "TIMELINE PERSIAPAN IRIGASI 2027",
-  "periode": "November 2026 - Juni 2027",
-  "snapshot": "2026-12-04",
-  "tanggal_acuan_lama": "2026-11-04"
- },
- "activities": [
-  {
-   "no": 1,
-   "item": "UNIT",
-   "deskripsi": "Service Engine",
-   "pic": "Tim Mekanik",
-   "r_mulai": "2026-12-01",
-   "r_selesai": "2026-12-19",
-   "a_mulai": "2026-12-02",
-   "a_selesai": "2026-12-04",
-   "status": "Berjalan",
-   "prioritas": "Tinggi",
-   "keterangan": ""
-  },
-  {
-   "no": 2,
-   "item": "UNIT",
-   "deskripsi": "Service Irrigator",
-   "pic": "Tim Mekanik",
-   "r_mulai": "2026-12-01",
-   "r_selesai": "2026-12-19",
-   "a_mulai": null,
-   "a_selesai": null,
-   "status": "Direncanakan",
-   "prioritas": "Tinggi",
-   "keterangan": ""
-  },
-  {
-   "no": 3,
-   "item": "UNIT",
-   "deskripsi": "Cek Fisik Engine",
-   "pic": "Tim Pak Narno",
-   "r_mulai": "2026-12-21",
-   "r_selesai": "2027-01-16",
-   "a_mulai": null,
-   "a_selesai": null,
-   "status": "Direncanakan",
-   "prioritas": "Tinggi",
-   "keterangan": ""
-  },
-  {
-   "no": 4,
-   "item": "UNIT",
-   "deskripsi": "Repair Pipa",
-   "pic": "Tim Irigasi",
-   "r_mulai": "2026-11-20",
-   "r_selesai": "2027-02-01",
-   "a_mulai": "2026-11-20",
-   "a_selesai": "2026-12-04",
-   "status": "Berjalan",
-   "prioritas": "Sedang",
-   "keterangan": ""
-  },
-  {
-   "no": 10,
-   "item": "UNIT",
-   "deskripsi": "Repair Koyak",
-   "pic": "Tim Mekanik",
-   "r_mulai": "2027-01-01",
-   "r_selesai": "2027-01-31",
-   "a_mulai": null,
-   "a_selesai": null,
-   "status": "Direncanakan",
-   "prioritas": "Sedang",
-   "keterangan": ""
-  },
-  {
-   "no": 11,
-   "item": "UNIT",
-   "deskripsi": "Repair Flowmeter",
-   "pic": "Tim Mekanik",
-   "r_mulai": "2027-01-01",
-   "r_selesai": "2027-01-31",
-   "a_mulai": null,
-   "a_selesai": null,
-   "status": "Direncanakan",
-   "prioritas": "Sedang",
-   "keterangan": ""
-  },
-  {
-   "no": 12,
-   "item": "UNIT",
-   "deskripsi": "Perawatan Sumur Bor",
-   "pic": "Tim Sumur Bor",
-   "r_mulai": "2026-12-03",
-   "r_selesai": "2027-03-31",
-   "a_mulai": "2026-12-03",
-   "a_selesai": "2026-12-04",
-   "status": "Tertunda",
-   "prioritas": "Tinggi",
-   "keterangan": ""
-  },
-  {
-   "no": 13,
-   "item": "UNIT",
-   "deskripsi": "Test Run Engine",
-   "pic": "Tim Mekanik",
-   "r_mulai": "2027-02-01",
-   "r_selesai": "2027-02-28",
-   "a_mulai": null,
-   "a_selesai": null,
-   "status": "Direncanakan",
-   "prioritas": "Tinggi",
-   "keterangan": ""
-  },
-  {
-   "no": 15,
-   "item": "UNIT",
-   "deskripsi": "Kalibrasi Engine",
-   "pic": "Tim Mekanik",
-   "r_mulai": "2027-02-01",
-   "r_selesai": "2027-02-28",
-   "a_mulai": null,
-   "a_selesai": null,
-   "status": "Direncanakan",
-   "prioritas": "Tinggi",
-   "keterangan": ""
-  },
-  {
-   "no": 16,
-   "item": "Tool Kit",
-   "deskripsi": "Perlengkapan Irigasi",
-   "pic": "Procurement",
-   "r_mulai": "2027-02-01",
-   "r_selesai": "2027-03-01",
-   "a_mulai": null,
-   "a_selesai": null,
-   "status": "Direncanakan",
-   "prioritas": "Sedang",
-   "keterangan": ""
-  },
-  {
-   "no": 17,
-   "item": "TRANSPORT",
-   "deskripsi": "Service Motor R3",
-   "pic": "Transportasi",
-   "r_mulai": "2027-03-01",
-   "r_selesai": "2027-03-31",
-   "a_mulai": null,
-   "a_selesai": null,
-   "status": "Direncanakan",
-   "prioritas": "Tinggi",
-   "keterangan": ""
-  },
-  {
-   "no": 18,
-   "item": "TRANSPORT",
-   "deskripsi": "Service L200",
-   "pic": "Transportasi",
-   "r_mulai": "2027-03-01",
-   "r_selesai": "2027-03-31",
-   "a_mulai": null,
-   "a_selesai": null,
-   "status": "Direncanakan",
-   "prioritas": "Sedang",
-   "keterangan": ""
-  },
-  {
-   "no": 19,
-   "item": "Traktor",
-   "deskripsi": "Rental Non-LP",
-   "pic": "Procurement",
-   "r_mulai": "2027-01-01",
-   "r_selesai": "2027-03-01",
-   "a_mulai": null,
-   "a_selesai": null,
-   "status": "Direncanakan",
-   "prioritas": "Sedang",
-   "keterangan": ""
-  },
-  {
-   "no": 20,
-   "item": "TRAINING",
-   "deskripsi": "Training Cogen",
-   "pic": "Tim Cogen",
-   "r_mulai": "2026-12-16",
-   "r_selesai": "2027-01-31",
-   "a_mulai": null,
-   "a_selesai": null,
-   "status": "Direncanakan",
-   "prioritas": "Tinggi",
-   "keterangan": ""
-  },
-  {
-   "no": 21,
-   "item": "TRAINING",
-   "deskripsi": "Training TK Irigasi",
-   "pic": "HR / Trainer",
-   "r_mulai": "2027-01-11",
-   "r_selesai": "2027-01-31",
-   "a_mulai": null,
-   "a_selesai": null,
-   "status": "Direncanakan",
-   "prioritas": "Tinggi",
-   "keterangan": ""
-  },
-  {
-   "no": 22,
-   "item": "Spareparts Order",
-   "deskripsi": "Spareparts Irrigator",
-   "pic": "Procurement",
-   "r_mulai": "2026-11-30",
-   "r_selesai": "2027-03-31",
-   "a_mulai": "2026-11-30",
-   "a_selesai": "2026-12-04",
-   "status": "Berjalan",
-   "prioritas": "Tinggi",
-   "keterangan": ""
-  },
-  {
-   "no": 23,
-   "item": "Spareparts Order",
-   "deskripsi": "Spareparts Engine",
-   "pic": "Tim Pak Narno",
-   "r_mulai": "2026-11-05",
-   "r_selesai": "2027-03-31",
-   "a_mulai": "2026-11-05",
-   "a_selesai": "2026-12-04",
-   "status": "Direncanakan",
-   "prioritas": "Tinggi",
-   "keterangan": ""
-  }
- ]
-};
+const EMBEDDED = {"meta": {"sumber": "Timeline 2027", "diambil": "2026-12-07T06:56:24.603Z", "pinDiset": true, "versiData": 4, "snapshot_keterangan": "Snapshot cadangan dari API; bukan data langsung."}, "activities": [{"no": 1, "item": "UNIT", "deskripsi": "Service Engine", "pic": "Tim Mekanik", "r_mulai": "2026-12-01", "r_selesai": "2026-12-19", "a_mulai": "2026-12-02", "a_selesai": null, "status": "Berjalan", "prioritas": "Tinggi", "keterangan": "", "progres_aktual": null, "kendala": "", "tindak_lanjut": "", "target_tindak_lanjut": null, "pic_tindak_lanjut": "", "terakhir_diubah": "", "diperbarui_oleh": ""}, {"no": 2, "item": "UNIT", "deskripsi": "Service Irrigator", "pic": "Tim Mekanik", "r_mulai": "2026-12-01", "r_selesai": "2026-12-19", "a_mulai": null, "a_selesai": null, "status": "Direncanakan", "prioritas": "Tinggi", "keterangan": "", "progres_aktual": null, "kendala": "", "tindak_lanjut": "", "target_tindak_lanjut": null, "pic_tindak_lanjut": "", "terakhir_diubah": "", "diperbarui_oleh": ""}, {"no": 3, "item": "UNIT", "deskripsi": "Cek Fisik Engine", "pic": "Tim Pak Narno", "r_mulai": "2026-12-21", "r_selesai": "2027-01-16", "a_mulai": null, "a_selesai": null, "status": "Direncanakan", "prioritas": "Tinggi", "keterangan": "", "progres_aktual": null, "kendala": "", "tindak_lanjut": "", "target_tindak_lanjut": null, "pic_tindak_lanjut": "", "terakhir_diubah": "", "diperbarui_oleh": ""}, {"no": 4, "item": "UNIT", "deskripsi": "Repair Pipa", "pic": "Tim Irigasi", "r_mulai": "2026-11-20", "r_selesai": "2027-02-01", "a_mulai": "2026-11-20", "a_selesai": null, "status": "Berjalan", "prioritas": "Sedang", "keterangan": "", "progres_aktual": null, "kendala": "", "tindak_lanjut": "", "target_tindak_lanjut": null, "pic_tindak_lanjut": "", "terakhir_diubah": "", "diperbarui_oleh": ""}, {"no": 10, "item": "UNIT", "deskripsi": "Repair Koyak", "pic": "Tim Mekanik", "r_mulai": "2027-01-01", "r_selesai": "2027-01-31", "a_mulai": null, "a_selesai": null, "status": "Direncanakan", "prioritas": "Sedang", "keterangan": "", "progres_aktual": null, "kendala": "", "tindak_lanjut": "", "target_tindak_lanjut": null, "pic_tindak_lanjut": "", "terakhir_diubah": "", "diperbarui_oleh": ""}, {"no": 11, "item": "UNIT", "deskripsi": "Repair Flowmeter", "pic": "Tim Mekanik", "r_mulai": "2027-01-01", "r_selesai": "2027-01-31", "a_mulai": null, "a_selesai": null, "status": "Direncanakan", "prioritas": "Sedang", "keterangan": "", "progres_aktual": null, "kendala": "", "tindak_lanjut": "", "target_tindak_lanjut": null, "pic_tindak_lanjut": "", "terakhir_diubah": "", "diperbarui_oleh": ""}, {"no": 12, "item": "UNIT", "deskripsi": "Perawatan Sumur Bor", "pic": "Tim Sumur Bor", "r_mulai": "2026-12-03", "r_selesai": "2027-03-31", "a_mulai": "2026-12-03", "a_selesai": null, "status": "Tertunda", "prioritas": "Tinggi", "keterangan": "", "progres_aktual": null, "kendala": "", "tindak_lanjut": "", "target_tindak_lanjut": null, "pic_tindak_lanjut": "", "terakhir_diubah": "", "diperbarui_oleh": ""}, {"no": 13, "item": "UNIT", "deskripsi": "Test Run Engine", "pic": "Tim Mekanik", "r_mulai": "2027-02-01", "r_selesai": "2027-02-28", "a_mulai": null, "a_selesai": null, "status": "Direncanakan", "prioritas": "Tinggi", "keterangan": "", "progres_aktual": null, "kendala": "", "tindak_lanjut": "", "target_tindak_lanjut": null, "pic_tindak_lanjut": "", "terakhir_diubah": "", "diperbarui_oleh": ""}, {"no": 15, "item": "UNIT", "deskripsi": "Kalibrasi Engine", "pic": "Tim Mekanik", "r_mulai": "2027-02-01", "r_selesai": "2027-02-28", "a_mulai": null, "a_selesai": null, "status": "Direncanakan", "prioritas": "Tinggi", "keterangan": "", "progres_aktual": null, "kendala": "", "tindak_lanjut": "", "target_tindak_lanjut": null, "pic_tindak_lanjut": "", "terakhir_diubah": "", "diperbarui_oleh": ""}, {"no": 16, "item": "Tool Kit", "deskripsi": "Perlengkapan Irigasi", "pic": "Procurement", "r_mulai": "2027-02-01", "r_selesai": "2027-03-01", "a_mulai": null, "a_selesai": null, "status": "Direncanakan", "prioritas": "Sedang", "keterangan": "", "progres_aktual": null, "kendala": "", "tindak_lanjut": "", "target_tindak_lanjut": null, "pic_tindak_lanjut": "", "terakhir_diubah": "", "diperbarui_oleh": ""}, {"no": 17, "item": "TRANSPORT", "deskripsi": "Service Motor R3", "pic": "Transportasi", "r_mulai": "2027-03-01", "r_selesai": "2027-03-31", "a_mulai": null, "a_selesai": null, "status": "Direncanakan", "prioritas": "Tinggi", "keterangan": "", "progres_aktual": null, "kendala": "", "tindak_lanjut": "", "target_tindak_lanjut": null, "pic_tindak_lanjut": "", "terakhir_diubah": "", "diperbarui_oleh": ""}, {"no": 18, "item": "TRANSPORT", "deskripsi": "Service L200", "pic": "Transportasi", "r_mulai": "2027-03-01", "r_selesai": "2027-03-31", "a_mulai": null, "a_selesai": null, "status": "Direncanakan", "prioritas": "Sedang", "keterangan": "", "progres_aktual": null, "kendala": "", "tindak_lanjut": "", "target_tindak_lanjut": null, "pic_tindak_lanjut": "", "terakhir_diubah": "", "diperbarui_oleh": ""}, {"no": 19, "item": "Traktor", "deskripsi": "Rental Non-LP", "pic": "Procurement", "r_mulai": "2027-01-01", "r_selesai": "2027-03-01", "a_mulai": null, "a_selesai": null, "status": "Direncanakan", "prioritas": "Sedang", "keterangan": "", "progres_aktual": null, "kendala": "", "tindak_lanjut": "", "target_tindak_lanjut": null, "pic_tindak_lanjut": "", "terakhir_diubah": "", "diperbarui_oleh": ""}, {"no": 20, "item": "TRAINING", "deskripsi": "Training Cogen", "pic": "Tim Cogen", "r_mulai": "2026-12-16", "r_selesai": "2027-01-31", "a_mulai": null, "a_selesai": null, "status": "Direncanakan", "prioritas": "Tinggi", "keterangan": "", "progres_aktual": null, "kendala": "", "tindak_lanjut": "", "target_tindak_lanjut": null, "pic_tindak_lanjut": "", "terakhir_diubah": "", "diperbarui_oleh": ""}, {"no": 21, "item": "TRAINING", "deskripsi": "Training TK Irigasi", "pic": "HR / Trainer", "r_mulai": "2027-01-11", "r_selesai": "2027-01-31", "a_mulai": null, "a_selesai": null, "status": "Direncanakan", "prioritas": "Tinggi", "keterangan": "", "progres_aktual": null, "kendala": "", "tindak_lanjut": "", "target_tindak_lanjut": null, "pic_tindak_lanjut": "", "terakhir_diubah": "", "diperbarui_oleh": ""}, {"no": 22, "item": "Spareparts Order", "deskripsi": "Spareparts Irrigator", "pic": "Procurement", "r_mulai": "2026-11-30", "r_selesai": "2027-03-31", "a_mulai": "2026-11-30", "a_selesai": null, "status": "Berjalan", "prioritas": "Tinggi", "keterangan": "", "progres_aktual": null, "kendala": "", "tindak_lanjut": "", "target_tindak_lanjut": null, "pic_tindak_lanjut": "", "terakhir_diubah": "", "diperbarui_oleh": ""}, {"no": 23, "item": "Spareparts Order", "deskripsi": "Spareparts Engine", "pic": "Tim Pak Narno", "r_mulai": "2026-11-05", "r_selesai": "2027-03-31", "a_mulai": "2026-11-05", "a_selesai": null, "status": "Direncanakan", "prioritas": "Tinggi", "keterangan": "", "progres_aktual": null, "kendala": "", "tindak_lanjut": "", "target_tindak_lanjut": null, "pic_tindak_lanjut": "", "terakhir_diubah": "", "diperbarui_oleh": ""}], "milestones": [], "history": []};
 let RAW = EMBEDDED;
 
 /* ================= CONSTANTS & HELPERS ================= */
@@ -847,7 +629,7 @@ function isoD(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"
 function pdSafe(s){ s=String(s==null?"":s).trim(); if(!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null; const d=pd(s); return isoD(d)===s ? d : null; }
 
 function pd(s){ const [y,m,d]=s.split("-").map(Number); return new Date(y,m-1,d); }
-function today(){ const n=new Date(); return new Date(n.getFullYear(),n.getMonth(),n.getDate()); }
+function today(){ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()); const o={}; parts.forEach(p=>o[p.type]=p.value); return new Date(+o.year,+o.month-1,+o.day); }
 let TODAY = today();
 function fmtD(d){ return d.getDate()+" "+BULAN[d.getMonth()]+" "+d.getFullYear(); }
 function fmtDs(d){ return d.getDate()+" "+BULAN[d.getMonth()]; }
@@ -893,7 +675,7 @@ function compute(){
     const aM = pdSafe(a.a_mulai);
     /* a_selesai hanya bermakna saat Selesai — sel rumus =TODAY() di spreadsheet dinetralkan */
     const asRaw = pdSafe(a.a_selesai);
-    const aS = eff==="Selesai" ? (asRaw || aM) : null;
+    const aS = asRaw;
     if(asRaw && eff!=="Selesai") flags.push("a-selesai-tak-valid");
     let prog = 0;
     if(eff==="Selesai"){ prog = 1; }
@@ -912,7 +694,7 @@ function compute(){
     if(rawPr && prio!==rawPr) flags.push("prioritas-tak-dikenal");
     /* field string dikembalikan dalam bentuk ternormalisasi (modal & diff simpan konsisten) */
     return {...a, rM, rS, dur, aM, aS, eff, prog, flags,
-            status: eff, prioritas: prio,
+            status: stMatch || rawSt, prioritas: prio,
             a_mulai: aM ? isoD(aM) : "",
             a_selesai: aS ? isoD(aS) : ""};
   });
@@ -1001,7 +783,7 @@ function renderKPI(){
   const cats = new Set(ACTS.map(a=>a.item)).size;
   const cards = [
     {label:"Total Aktivitas", value:ACTS.length, sub:cats+" kategori • Nov 26 – Jun 27", color:"var(--blue)", bar:1},
-    {label:"Progres Realisasi Keseluruhan", value:pct(overall), color:"var(--teal)", bar:overall,
+    {label:"Estimasi Progres Berdasarkan Waktu", value:pct(overall), color:"var(--teal)", bar:overall,
      toggle:true, sub:"vs waktu berjalan "+pct(timePassed)},
     {label:"Waktu Berjalan", value:projDay+"<small> / "+TOTAL_DAYS+" hari</small>", sub:"timeline "+pct(timePassed)+" • per "+fmtDs(TODAY)+" "+TODAY.getFullYear(), color:"var(--violet)", bar:timePassed},
     {label:"Sedang Berjalan", value:running, sub:notUpd? notUpd+" lainnya belum diperbarui statusnya":"semua status konsisten", color:"var(--cyan)", bar:ACTS.length?running/ACTS.length:0},
@@ -1102,9 +884,9 @@ function renderGantt(){
       <div class="t-row"><span>Rencana</span><span>${fmtDr(a.rM,a.rS)} (${a.dur} hari)</span></div>
       <div class="t-row"><span>Realisasi mulai</span><span>${a.aM?fmtD(a.aM):"—"}</span></div>
       ${a.aS?`<div class="t-row"><span>Realisasi selesai</span><span>${fmtD(a.aS)}</span></div>`:""}
-      <div class="t-row"><span>Status</span><span style="color:${STATUS_COLOR[a.eff]}">${a.eff}</span></div>
+      <div class="t-row"><span>Status spreadsheet</span><span style="color:${STATUS_COLOR[a.eff]}">${esc(a.status||"Tidak diketahui")}</span></div>
       <div class="t-row"><span>Prioritas</span><span>${esc(a.prioritas)}</span></div>
-      <div class="t-row"><span>% Realisasi</span><span style="color:var(--teal); font-weight:800">${pct(a.prog)}</span></div>
+      <div class="t-row"><span>% Estimasi waktu</span><span style="color:var(--teal); font-weight:800">${pct(a.prog)}</span></div>
       ${a.keterangan?`<div class="t-row"><span>Catatan</span><span>${esc(a.keterangan)}</span></div>`:""}`);
   });
   document.getElementById("ganttHint").innerHTML =
@@ -1299,7 +1081,7 @@ function renderTable(){
       <td class="prog-cell"><div class="prog-line">
         <div class="prog-track"><i class="${a.prog>=1?"full":""}" data-w="${Math.round(a.prog*100)}"></i></div>
         <span class="prog-num" style="color:${a.prog>=1?"var(--green)":a.prog>0?"var(--teal)":"var(--faint)"}">${pct(a.prog,0)}</span></div></td>
-      <td><span class="badge b-${a.eff.toLowerCase()}">${a.eff==="Selesai"?"✓ ":a.eff==="Berjalan"?"▶ ":a.eff==="Tertunda"?"■ ":"○ "}${a.eff}</span></td>
+      <td><span class="badge b-${a.eff.toLowerCase()}">${esc(a.status||"Tidak diketahui")}</span>${a.status!==a.eff?"<small> (perlu konfirmasi)</small>":""}</td>
       <td><span class="pill-prio p-${esc(a.prioritas)}">● ${esc(a.prioritas)}</span></td>
       <td>${condBadge(a)}</td>
       <td class="aksi-td"><button class="btn-edit" data-no="${a.no}" title="Edit aktivitas #${a.no} — langsung ke spreadsheet">✏️</button></td>
@@ -1384,17 +1166,17 @@ function renderInsights(){
     ins.push({cls:"err",ic:"⏰",t:`“${esc(a.deskripsi)}” belum dimulai padahal rencana mulai ${fmtD(a.rM)} — telat ${daysBetween(a.rM,TODAY)} hari.`,s:"Segera putuskan: majukan mulai, geser jadwal, atau tandai Tertunda dengan alasan."});
   });
   ACTS.filter(a=>a.flags.includes("status-belum-diperbarui")).forEach(a=>{
-    ins.push({cls:"warn",ic:"⟳",t:`“${esc(a.deskripsi)}” sudah realisasi mulai ${fmtD(a.aM)} tetapi status masih “Direncanakan”.`,s:"Perbarui status menjadi “Berjalan” — lewat spreadsheet atau klik ✏️ pada barisnya di dashboard. Dashboard sudah menghitungnya sebagai berjalan."});
+    ins.push({cls:"warn",ic:"⟳",t:`“${esc(a.deskripsi)}” sudah realisasi mulai ${fmtD(a.aM)} tetapi status masih “Direncanakan”.`,s:"Perbarui status menjadi “Berjalan” — lewat spreadsheet atau klik ✏️ pada barisnya di dashboard. Mohon konfirmasi kondisi lapangan sebelum memperbarui status."});
   });
   const doneSoon = ACTS.filter(a=>a.eff!=="Selesai" && a.rS>=TODAY && daysBetween(TODAY,a.rS)<=30);
   if(doneSoon.length) ins.push({cls:"info",ic:"🎯",t:`${doneSoon.length} aktivitas akan melewati jadwal selesainya dalam 30 hari ke depan.`,s:"Pantau dekat: "+doneSoon.sort((x,y)=>x.rS-y.rS).slice(0,3).map(a=>esc(a.deskripsi)+" ("+fmtDs(a.rS)+")").join(", ")+"."});
   const nAs = ACTS.filter(a=>a.flags.includes("a-selesai-tak-valid")).length;
-  if(nAs) ins.push({cls:"warn",ic:"🧹",t:`${nAs} baris punya "Realisasi Selesai" terisi padahal statusnya belum Selesai.`,s:"Kolom itu di spreadsheet berisi rumus =TODAY() sehingga selalu terisi. Dashboard mengabaikannya dan menghitung progres dari tanggal aktual — hapus isinya di spreadsheet bila ingin bersih."});
+  if(nAs) ins.push({cls:"warn",ic:"🧹",t:`${nAs} baris punya "Realisasi Selesai" terisi padahal statusnya belum Selesai.`,s:"Tanggal selesai tidak selaras dengan status. Tanggal tersebut perlu diperiksa terhadap kondisi lapangan; jangan menganggapnya pasti benar."});
   const nRusak = ACTS.filter(a=>a.flags.includes("tanggal-rusak")).length;
   if(nRusak) ins.push({cls:"err",ic:"🗓",t:`${nRusak} baris punya tanggal rencana kosong/rusak/terbalik — ditampilkan dengan batang minimal agar layout tidak pecah.`,s:"Perbaiki tanggal di spreadsheet agar durasi & progres terhitung benar."});
   const nSt = ACTS.filter(a=>a.flags.includes("status-tak-dikenal")).length;
   if(nSt) ins.push({cls:"warn",ic:"🏷",t:`${nSt} nilai status di luar Selesai/Berjalan/Direncanakan/Tertunda — diperlakukan sebagai Direncanakan.`,s:"Periksa ejaan status di spreadsheet (gunakan dropdown)."});
-  ins.push({cls:"info",ic:"🔧",t:"Perbaikan rumus diterapkan: kolom % Rencana dihapus.",s:"% Realisasi lama selalu 100% karena kolom “Realisasi Selesai” terisi rumus =TODAY() yang dianggap tanda selesai. Sekarang progres dihitung proporsional waktu sejak realisasi mulai (maks 99% selama belum Selesai), dan “Tanggal acuan” tidak lagi dipakai."});
+  ins.push({cls:"info",ic:"🔧",t:"Estimasi waktu bukan progres aktual.",s:"Mintalah PIC mengisi progres aktual berdasarkan pekerjaan di lapangan; data kosong bukan 0%."});
   ins.push({cls:"good",ic:"✓",t:`${ACTS.filter(a=>a.aM).length} aktivitas sudah benar-benar berjalan di lapangan.`,s:"Irigasi 2026 telah selesai (musim hujan); seluruh pekerjaan adalah persiapan menuju musim irigasi 2027."});
   document.getElementById("insights").innerHTML=ins.map(i=>`
     <div class="ins ${i.cls}"><div class="ic">${i.ic}</div><p>${i.t}<small>${i.s}</small></p></div>`).join("");
@@ -1449,6 +1231,7 @@ async function runSync(){
   const d = await muatUlangData();
   if (b){ b.classList.remove("busy"); b.disabled = false; }
   SYNC_BUSY = false;
+  if (!d) { DATA_STALE=true; document.getElementById("syncState").textContent="⚠ Sinkronisasi gagal. Data sebelumnya mungkin kedaluwarsa; periksa koneksi dan tekan Sync."; }
   if (d && d.meta && d.meta.diambil){
     const t = new Date(d.meta.diambil);
     if (!isNaN(t.getTime())){
@@ -1476,15 +1259,44 @@ document.getElementById("btnSync").addEventListener("click", runSync);
 /* ================= RENDER ALL ================= */
 function renderAll(skipChips){
   if(!skipChips) renderChips();
-  renderKPI(); renderStrip(); renderGantt(); renderCats(); renderDonut(); renderWorkload(); renderPics(); renderTable();
+  renderKPI(); renderNewPanels(); renderStrip(); renderGantt(); renderCats(); renderDonut(); renderWorkload(); renderPics(); renderTable();
   const active=state.q||state.cats.size||state.sts.size||state.prios.size;
   document.getElementById("btnReset").style.display=active?"":"none";
+}
+
+/* Panel operasional baru. Teks dari sheet selalu di-escape. */
+function renderNewPanels(){
+  const list=filtered(), issues=[];
+  list.forEach(a=>{
+    const reason=[];
+    if(a.flags.includes('terlambat-mulai')) reason.push('Terlambat mulai');
+    if(!a.flags.includes('tanggal-rusak') && a.eff!=='Selesai' && a.rS<TODAY) reason.push('Melewati tenggat');
+    if(!a.flags.includes('tanggal-rusak') && a.eff!=='Selesai' && a.rS>=TODAY && daysBetween(TODAY,a.rS)<=7) reason.push('Jatuh tempo ≤7 hari');
+    if(!String(a.pic||'').trim()) reason.push('PIC belum diisi');
+    if(a.flags.includes('tanggal-rusak')||a.flags.includes('status-belum-diperbarui')||a.flags.includes('a-selesai-tak-valid')||a.flags.includes('status-tak-dikenal')||(a.status==='Selesai'&&!a.a_selesai)) reason.push('Periksa kualitas data');
+    if(a.kendala) reason.push('Ada kendala');
+    if(reason.length) issues.push('<div class="ins"><span>⚠️</span><span><b>'+esc(a.deskripsi)+'</b> • '+esc(reason.join(' • '))+'<small style="display:block">'+esc(a.pic||'PIC belum diisi')+(a.kendala?' • '+esc(a.kendala):'')+(a.tindak_lanjut?' • Tindak lanjut: '+esc(a.tindak_lanjut):'')+(a.target_tindak_lanjut?' • Target: '+esc(a.target_tindak_lanjut):'')+(a.pic_tindak_lanjut?' • PIC tindak lanjut: '+esc(a.pic_tindak_lanjut):'')+'</small></span></div>');
+  });
+  document.getElementById('actionPanel').innerHTML=issues.join('')||'<p class="hint">Tidak ada tindakan terdeteksi untuk filter aktif.</p>';
+  const reported=list.filter(a=>a.progres_aktual!==null && a.progres_aktual!==undefined && a.progres_aktual!=='' && Number.isFinite(Number(a.progres_aktual)) && Number(a.progres_aktual)>=0 && Number(a.progres_aktual)<=100);
+  let h='<p class="hint">'+reported.length+' dari '+list.length+' aktivitas memiliki progres aktual. Angka ringkasan hanya untuk aktivitas yang sudah dilaporkan.</p>';
+  if(reported.length){
+    const avg=reported.reduce((s,a)=>s+Number(a.progres_aktual),0)/reported.length;
+    h+='<p>Rata-rata aktual yang dilaporkan: <b>'+pct(avg/100)+'</b></p>';
+    h+=reported.map(a=>{const planned=a.flags.includes('tanggal-rusak')?null:clamp((daysBetween(a.rM,TODAY)+1)/a.dur,0,1), actual=Number(a.progres_aktual)/100;return '<div class="ins"><span>📊</span><span><b>'+esc(a.deskripsi)+'</b> • aktual '+pct(actual)+' • rencana '+(planned===null?'tidak tersedia':pct(planned))+' • deviasi '+(planned===null?'tidak tersedia':(actual-planned>=0?'+':'')+pct(actual-planned))+'</span></div>';}).join('');
+  }
+  if(!(RAW.meta && RAW.meta.versiData>=4)) h+='<p class="hint">Data aktual belum tersedia dari API; pembaruan backend diperlukan.</p>';
+  document.getElementById('actualPanel').innerHTML=h;
+  const ms=Array.isArray(RAW.milestones)?RAW.milestones:[];
+  document.getElementById('milestonePanel').innerHTML=ms.length?ms.map(m=>'<div class="ins"><span>🎯</span><span><b>'+esc(m.nama)+'</b> • target '+esc(m.target||'belum ditentukan')+' • '+esc(m.status||'belum ditentukan')+' • '+esc(m.pic||'PIC belum diisi')+(m.tercapai?' • Tercapai: '+esc(m.tercapai):'')+(m.catatan?' • '+esc(m.catatan):'')+'</span></div>').join(''):(RAW.meta && RAW.meta.versiData>=4?'<p class="hint">Belum ada milestone yang diisi pada spreadsheet.</p>':'<p class="hint">Data milestone tidak tersedia dari sumber ini.</p>');
+  const his=Array.isArray(RAW.history)?RAW.history:[];
+  document.getElementById('historyPanel').innerHTML=his.length?his.map(x=>'<div class="ins"><span>◷</span><span><b>#'+esc(x.no)+' • '+esc(x.kolom)+'</b> • '+esc(x.waktu)+' • '+esc(x.pelapor||'Tidak diketahui')+' ('+esc(x.sumber)+')<small style="display:block">'+esc(x.sebelum==null||x.sebelum===''?'—':x.sebelum)+' → '+esc(x.sesudah==null||x.sesudah===''?'—':x.sesudah)+'</small></span></div>').join(''):(RAW.meta && RAW.meta.versiData>=4?'<p class="hint">Belum ada catatan perubahan yang tersedia.</p>':'<p class="hint">Data riwayat tidak tersedia dari sumber ini.</p>');
 }
 
 /* ================= WEB EDIT — LIVE KE SPREADSHEET ================= */
 const API_URL = "https://script.google.com/macros/s/AKfycbxMBkPLBiibdo7pNl110XAEantA0_ADHa4M3WXui5YwEUrjxIFNSDauy1a3eKc5jRfmQQ/exec";
 const PIN_KEY = "irigasi2027_pin";
-let EDIT_BUSY = false, PIN_DISSET = null;
+let EDIT_BUSY = false, PIN_DISSET = null, DATA_STALE = true;
 let __cbn = 0, DATA_REQUEST = 0;
 
 function isGas(){
@@ -1537,19 +1349,19 @@ function askPin(registrasi){
     document.getElementById("pinBatal").onclick=batalB;
   });
 }
-function kirimSimpan(no, field, nilai, pin){
+function kirimSimpan(no, field, nilai, pin, pelapor){
   return new Promise(function(resolve){
     if (isGas()) {
       google.script.run
         .withSuccessHandler(resolve)
         .withFailureHandler(function(err){ resolve({ok:false, err:"internal", pesan:String((err&&err.message)||err)}); })
-        .simpanEditWeb(no, field, nilai, pin||"");
+        .simpanEditWeb(no, field, nilai, pin||"", pelapor||"");
     } else {
       const extra = "&action=update"
         + "&no=" + encodeURIComponent(no)
         + "&field=" + encodeURIComponent(field)
         + "&value=" + encodeURIComponent((nilai===""||nilai==null) ? "__KOSONG__" : nilai)
-        + "&pin=" + encodeURIComponent(pin||"");
+        + "&pin=" + encodeURIComponent(pin||"") + "&pelapor=" + encodeURIComponent(pelapor||"");
       jsonpCall(API_URL, extra, 20000)
         .then(resolve)
         .catch(function(){ resolve({ok:false, err:"network", pesan:"Tidak terhubung ke spreadsheet — periksa koneksi internet."}); });
@@ -1557,10 +1369,10 @@ function kirimSimpan(no, field, nilai, pin){
   });
 }
 /* Simpan satu atau beberapa perubahan field utk satu aktivitas, lalu muat ulang data. */
-async function simpanPerubahan(no, perubahan){
+async function simpanPerubahan(no, perubahan, pelapor){
   if (EDIT_BUSY){ toast("Sedang menyimpan — tunggu sebentar…","warn"); return; }
   EDIT_BUSY = true;
-  let sukses = 0, galat = null;
+  let sukses = 0, galat = null, auditWarning = false;
   try {
     for (let i=0; i<perubahan.length; i++){
       if (perubahan.length>1) toast("Menyimpan "+(i+1)+"/"+perubahan.length+" perubahan…","warn",9000);
@@ -1570,15 +1382,15 @@ async function simpanPerubahan(no, perubahan){
         if (!p){ galat={err:"batal"}; break; }
         setPin(p);
       }
-      let res = await kirimSimpan(no, perubahan[i].field, perubahan[i].nilai, p);
+      let res = await kirimSimpan(no, perubahan[i].field, perubahan[i].nilai, p, pelapor);
       if (res && res.err==="pin"){
         setPin(null);
         p = await askPin(PIN_DISSET===false);
         if (!p){ galat={err:"batal"}; break; }
         setPin(p);
-        res = await kirimSimpan(no, perubahan[i].field, perubahan[i].nilai, p);
+        res = await kirimSimpan(no, perubahan[i].field, perubahan[i].nilai, p, pelapor);
       }
-      if (res && res.ok) sukses++;
+      if (res && res.ok) { sukses++; if(/riwayat/i.test(res.pesan||"")) auditWarning=true; }
       else { galat = res || {pesan:"Gagal menyimpan."}; break; }
     }
   } finally { EDIT_BUSY = false; }
@@ -1586,6 +1398,7 @@ async function simpanPerubahan(no, perubahan){
     toast("Memuat ulang data setelah "+sukses+" perubahan tersimpan…","warn",8000);
     const terbaru = await muatUlangData();
     if(galat) toast("⚠ <b>Hanya "+sukses+" dari "+perubahan.length+" perubahan tersimpan.</b> "+esc(galat.err==="batal"?"Penyimpanan dibatalkan.":galat.pesan||"Perubahan berikutnya gagal.")+(terbaru?"":" Data terbaru belum dapat dimuat."),"err",10000);
+    else if(auditWarning) toast("⚠ Perubahan tersimpan, tetapi riwayat mungkin gagal dicatat."+(terbaru?"":" Data terbaru belum dapat dimuat."),"warn",10000);
     else if(terbaru) toast("✓ <b>Tersimpan ke spreadsheet</b> ("+sukses+" perubahan).","ok");
     else toast("⚠ Perubahan tersimpan, tetapi data terbaru gagal dimuat. Coba Sync.","err",8000);
   } else if (galat && galat.err!=="batal"){
@@ -1593,18 +1406,22 @@ async function simpanPerubahan(no, perubahan){
     renderTable();
   }
 }
+function tandaiDataKedaluwarsa(){
+  DATA_STALE=true;
+  document.getElementById('syncState').textContent='⚠ Data mungkin kedaluwarsa. Sinkronkan kembali sebelum mengedit.';
+}
 function muatUlangData(){
   const requestId = ++DATA_REQUEST;
   return new Promise(function(resolve){
     if (isGas()){
       google.script.run
-        .withSuccessHandler(function(d){ if(requestId!==DATA_REQUEST){ resolve(null); return; } if(!d || !Array.isArray(d.activities)){ toast("Data spreadsheet tidak valid; tampilan terakhir dipertahankan.","err"); resolve(null); return; } boot(d); resolve(d); })
-        .withFailureHandler(function(){ toast("Gagal memuat ulang data.","err"); resolve(null); })
+        .withSuccessHandler(function(d){ if(requestId!==DATA_REQUEST){ resolve(null); return; } if(!d || !Array.isArray(d.activities)){ tandaiDataKedaluwarsa(); toast("Data spreadsheet tidak valid; tampilan terakhir dipertahankan.","err"); resolve(null); return; } boot(d); resolve(d); })
+        .withFailureHandler(function(){ tandaiDataKedaluwarsa(); toast("Gagal memuat ulang data.","err"); resolve(null); })
         .getDashboardData();
     } else {
       jsonpCall(API_URL,"",15000)
-        .then(function(d){ if(requestId!==DATA_REQUEST){ resolve(null); return; } if(!d || !Array.isArray(d.activities)){ toast("Data spreadsheet tidak valid; tampilan terakhir dipertahankan.","err"); resolve(null); return; } boot(d); resolve(d); })
-        .catch(function(){ toast("Gagal memuat ulang data (offline?).","err"); resolve(null); });
+        .then(function(d){ if(requestId!==DATA_REQUEST){ resolve(null); return; } if(!d || !Array.isArray(d.activities)){ tandaiDataKedaluwarsa(); toast("Data spreadsheet tidak valid; tampilan terakhir dipertahankan.","err"); resolve(null); return; } boot(d); resolve(d); })
+        .catch(function(){ tandaiDataKedaluwarsa(); toast("Gagal memuat ulang data (offline?).","err"); resolve(null); });
     }
   });
 }
@@ -1620,9 +1437,10 @@ document.getElementById("tbody").addEventListener("click", function(e){
 /* --- modal edit --- */
 let MODAL_NO = null;
 function bukaModal(a){
+  if(DATA_STALE){toast("Data belum tersinkron. Tekan Sync sebelum mengedit.","warn");return;}
   MODAL_NO = a.no;
   document.getElementById("emTitle").textContent = "Edit Aktivitas #"+a.no;
-  document.getElementById("emSub").innerHTML = "<b>"+esc(a.deskripsi)+"</b> • "+esc(a.item)+" — perubahan langsung tertulis ke spreadsheet (semua rumus progres ikut ter-update).";
+  document.getElementById("emSub").innerHTML = "<b>"+esc(a.deskripsi)+"</b> • "+esc(a.item)+" — perubahan ditulis ke spreadsheet. Tanggal dan status tidak diubah otomatis.";
   document.getElementById("f_pic").value = a.pic||"";
   document.getElementById("f_r_mulai").value = a.r_mulai||"";
   document.getElementById("f_r_selesai").value = a.r_selesai||"";
@@ -1631,6 +1449,8 @@ function bukaModal(a){
   document.getElementById("f_status").value = STATUS_ORDER.indexOf(a.status)>=0 ? a.status : "Direncanakan";
   document.getElementById("f_prioritas").value = ["Tinggi","Sedang","Rendah"].indexOf(a.prioritas)>=0 ? a.prioritas : "Sedang";
   document.getElementById("f_keterangan").value = a.keterangan||"";
+  ['progres_aktual','kendala','tindak_lanjut','target_tindak_lanjut','pic_tindak_lanjut'].forEach(k=>{const x=document.getElementById('f_'+k);x.value=a[k]==null?'':a[k];x.disabled=!(RAW.meta && RAW.meta.versiData>=4);});
+  document.getElementById('f_pelapor').value='';
   document.getElementById("editWrap").style.display = "flex";
 }
 function tutupModal(){ document.getElementById("editWrap").style.display="none"; MODAL_NO=null; }
@@ -1649,10 +1469,18 @@ document.getElementById("emSimpan").addEventListener("click", async function(){
     a_selesai: document.getElementById("f_a_selesai").value,
     status: document.getElementById("f_status").value,
     prioritas: document.getElementById("f_prioritas").value,
-    keterangan: document.getElementById("f_keterangan").value.trim()
+    keterangan: document.getElementById("f_keterangan").value.trim(),
+    ...(RAW.meta && RAW.meta.versiData>=4 ? {
+      progres_aktual: document.getElementById('f_progres_aktual').value,
+      kendala: document.getElementById('f_kendala').value.trim(),
+      tindak_lanjut: document.getElementById('f_tindak_lanjut').value.trim(),
+      target_tindak_lanjut: document.getElementById('f_target_tindak_lanjut').value,
+      pic_tindak_lanjut: document.getElementById('f_pic_tindak_lanjut').value.trim()
+    } : {})
   };
   if (nilai.r_mulai && nilai.r_selesai && nilai.r_selesai < nilai.r_mulai){ toast("⛔ Rencana Selesai lebih awal dari Rencana Mulai — periksa tanggal.","err"); return; }
   if (nilai.a_mulai && nilai.a_selesai && nilai.a_selesai < nilai.a_mulai){ toast("⛔ Realisasi Selesai lebih awal dari Realisasi Mulai — periksa tanggal.","err"); return; }
+  if(nilai.progres_aktual!==undefined && nilai.progres_aktual!=='' && (!Number.isFinite(Number(nilai.progres_aktual)) || Number(nilai.progres_aktual)<0 || Number(nilai.progres_aktual)>100)){toast('Progres harus antara 0 dan 100.','err');return;}
   const perubahan = [];
   Object.keys(nilai).forEach(function(k){
     const lama = (a[k]==null)?"":String(a[k]);
@@ -1660,7 +1488,7 @@ document.getElementById("emSimpan").addEventListener("click", async function(){
   });
   if (!perubahan.length){ tutupModal(); toast("Tidak ada perubahan.","warn"); return; }
   const btn=this; btn.disabled=true;
-  await simpanPerubahan(MODAL_NO, perubahan);
+  await simpanPerubahan(MODAL_NO, perubahan, document.getElementById("f_pelapor").value.trim());
   btn.disabled=false;
   tutupModal();
 });
@@ -1668,14 +1496,19 @@ document.getElementById("emSimpan").addEventListener("click", async function(){
 /* ================= BOOT ================= */
 function boot(data){
   RAW = (data && Array.isArray(data.activities)) ? data : EMBEDDED;
+  DATA_STALE = RAW===EMBEDDED;
   PIN_DISSET = (data && data.meta && typeof data.meta.pinDiset==="boolean") ? data.meta.pinDiset : null;
+  const syncState=document.getElementById('syncState');
+  if(RAW===EMBEDDED) syncState.textContent='⚠ Mode cadangan/offline: snapshot dapat kedaluwarsa. Sambungkan internet lalu tekan Sync.';
+  else if(RAW.meta && RAW.meta.diambil && !isNaN(new Date(RAW.meta.diambil).getTime())) syncState.textContent='✓ Sinkronisasi terakhir: '+new Date(RAW.meta.diambil).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB';
+  else syncState.textContent='⚠ Waktu sinkronisasi tidak tersedia.';
   compute();
   renderHeader();
   renderInsights(); renderNext30(); renderChips(); renderAll(true);
   const f = document.querySelector("footer");
   if(f && RAW !== EMBEDDED && RAW.meta && RAW.meta.diambil){
-    f.innerHTML = "Data dibaca langsung dari spreadsheet <b>"+esc(RAW.meta.sumber||"")+"</b> saat dashboard dibuka ("+fmtD(TODAY)+")."+ 
-      "<br>Progres realisasi, pekan berjalan, dan garis “hari ini” dihitung otomatis dari tanggal saat dashboard dibuka."+
+    f.innerHTML = "Data dibaca langsung dari spreadsheet <b>"+esc(RAW.meta.sumber||"")+"</b> pada "+esc(new Date(RAW.meta.diambil).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"}))+" WIB."+ 
+      "<br>Estimasi berbasis waktu dan pekan berjalan menggunakan tanggal WIB; progres aktual diisi PIC."+
       "<br>Ubah progres kapan saja: klik tombol ✏️ pada baris aktivitas — tersimpan langsung ke spreadsheet.";
   } else if(f){
     f.textContent = "Mode cadangan/offline: data snapshot dapat kedaluwarsa. Sambungkan internet lalu tekan Sync untuk data terbaru.";
