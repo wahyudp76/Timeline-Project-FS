@@ -428,7 +428,7 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
     <button class="dashboard-tab" role="tab" id="tab-analisis" aria-controls="panel-analisis" aria-selected="false" tabindex="-1" data-tab="analisis">Analisis</button>
     <button class="dashboard-tab" role="tab" id="tab-riwayat" aria-controls="panel-riwayat" aria-selected="false" tabindex="-1" data-tab="riwayat">Kualitas &amp; Riwayat</button>
   </nav>
-  <div class="active-filter" id="globalFilter" hidden><span>Filter aktif memengaruhi seluruh tab. Lihat atau ubah filter di Detail Aktivitas.</span><button type="button" class="btn" id="goFilter">Lihat filter</button><button type="button" class="btn" id="clearFilter">Reset filter</button></div>
+  <div class="active-filter" id="globalFilter" hidden><span>Filter aktif memengaruhi tampilan, kecuali ringkasan milestone yang memakai semua aktivitas. Lihat atau ubah filter di Detail Aktivitas.</span><button type="button" class="btn" id="goFilter">Lihat filter</button><button type="button" class="btn" id="clearFilter">Reset filter</button></div>
 <div class="tab-panel" id="panel-ringkasan" role="tabpanel" aria-labelledby="tab-ringkasan">
   <div class="tab-intro"><strong>Ringkasan proyek</strong><span>Gambaran utama dan hal yang perlu ditindaklanjuti.</span></div>
   <!-- ================= KPI ================= -->
@@ -440,7 +440,7 @@ html[data-theme="light"] .modal-wrap{background:rgba(15,23,42,.35)}
 </div>
 <div class="tab-panel" id="panel-jadwal" role="tabpanel" aria-labelledby="tab-jadwal" hidden>
   <div class="tab-intro"><strong>Jadwal &amp; milestone</strong><span>Lihat rentang waktu, target, dan agenda terdekat.</span></div>
-  <section class="card"><div class="card-h"><h2><span class="dot"></span>Milestone Proyek</h2><span class="hint">Sumber: tab Milestone di spreadsheet</span></div><div id="milestonePanel"></div></section>
+  <section class="card"><div class="card-h"><h2><span class="dot"></span>Milestone per Kategori</h2><span class="hint">Ringkasan otomatis dari semua Detail Aktivitas</span></div><div id="milestonePanel"></div></section>
   <!-- ================= WEEK STRIP ================= -->
   <section class="card">
     <div class="card-h">
@@ -1329,8 +1329,39 @@ function renderNewPanels(){
   }
   if(!(RAW.meta && RAW.meta.versiData>=4)) h+='<p class="hint">Data aktual belum tersedia dari API; pembaruan backend diperlukan.</p>';
   document.getElementById('actualPanel').innerHTML=h;
+  /* Ringkasan kategori selalu menggunakan seluruh aktivitas, bukan subset filter.
+     Selesai dan tanggal tercapai tidak disimpulkan dari estimasi waktu. */
+  const grouped = new Map();
+  ACTS.forEach(a=>{
+    const key=String(a.item||'').trim()||'Tanpa kategori';
+    if(!grouped.has(key)) grouped.set(key,[]);
+    grouped.get(key).push(a);
+  });
+  let milestoneHtml='<p class="hint" style="margin-bottom:12px">Dihitung dari seluruh Detail Aktivitas, tidak terpengaruh filter. Target kategori = rencana selesai paling akhir jika semua tanggal valid. Selesai berdasarkan status asli, bukan estimasi waktu.</p>';
+  if(!grouped.size) milestoneHtml+='<p class="hint">Belum ada aktivitas untuk diringkas.</p>';
+  grouped.forEach((acts,category)=>{
+    const done=acts.filter(a=>a.status==='Selesai').length;
+    const statuses={};
+    acts.forEach(a=>{const st=String(a.status||'').trim()||'Status kosong';statuses[st]=(statuses[st]||0)+1;});
+    const breakdown=Object.keys(statuses).map(st=>esc(st)+': '+statuses[st]).join(' • ');
+    const planned=acts.map(a=>pdSafe(a.r_selesai));
+    const targetValid=planned.every(Boolean) && acts.every(a=>!a.flags.includes('tanggal-rusak'));
+    const target=targetValid?fmtD(new Date(Math.max(...planned.map(d=>d.getTime())))):'belum lengkap / perlu diperiksa';
+    const actual=acts.map(a=>pdSafe(a.a_selesai));
+    const achieved=done===acts.length && actual.every(Boolean)?fmtD(new Date(Math.max(...actual.map(d=>d.getTime())))):null;
+    const pics=[...new Set(acts.map(a=>String(a.pic||'').trim()).filter(Boolean))];
+    const picMissing=acts.some(a=>!String(a.pic||'').trim());
+    const picText=pics.length?esc(pics.join(', '))+(picMissing?' • sebagian PIC belum diisi':''):'belum diisi';
+    milestoneHtml+='<div class="ins"><span>🎯</span><span><b>'+esc(category)+'</b> • '+done+' dari '+acts.length+' aktivitas berstatus Selesai'+
+      '<small style="display:block">Status: '+breakdown+'<br>Target kategori (turunan): '+esc(target)+' • PIC aktivitas: '+picText+
+      (achieved?'<br>Tanggal tercapai kategori (turunan): '+esc(achieved):done===acts.length?'<br>Tanggal tercapai kategori belum lengkap':'')+'</small></span></div>';
+  });
   const ms=Array.isArray(RAW.milestones)?RAW.milestones:[];
-  document.getElementById('milestonePanel').innerHTML=ms.length?ms.map(m=>'<div class="ins"><span>🎯</span><span><b>'+esc(m.nama)+'</b> • target '+esc(m.target||'belum ditentukan')+' • '+esc(m.status||'belum ditentukan')+' • '+esc(m.pic||'PIC belum diisi')+(m.tercapai?' • Tercapai: '+esc(m.tercapai):'')+(m.catatan?' • '+esc(m.catatan):'')+'</span></div>').join(''):(RAW.meta && RAW.meta.versiData>=4?'<p class="hint">Belum ada milestone yang diisi pada spreadsheet.</p>':'<p class="hint">Data milestone tidak tersedia dari sumber ini.</p>');
+  if(ms.length){
+    milestoneHtml+='<p class="hint" style="margin:16px 0 8px">Milestone manual dari tab spreadsheet (terpisah dari ringkasan otomatis)</p>';
+    milestoneHtml+=ms.map(m=>'<div class="ins"><span>📌</span><span><b>'+esc(m.nama)+'</b> • target '+esc(m.target||'belum ditentukan')+' • '+esc(m.status||'belum ditentukan')+' • '+esc(m.pic||'PIC belum diisi')+(m.tercapai?' • Tercapai: '+esc(m.tercapai):'')+(m.catatan?' • '+esc(m.catatan):'')+'</span></div>').join('');
+  }
+  document.getElementById('milestonePanel').innerHTML=milestoneHtml;
   const his=Array.isArray(RAW.history)?RAW.history:[];
   document.getElementById('historyPanel').innerHTML=his.length?his.map(x=>'<div class="ins"><span>◷</span><span><b>#'+esc(x.no)+' • '+esc(x.kolom)+'</b> • '+esc(x.waktu)+' • '+esc(x.pelapor||'Tidak diketahui')+' ('+esc(x.sumber)+')<small style="display:block">'+esc(x.sebelum==null||x.sebelum===''?'—':x.sebelum)+' → '+esc(x.sesudah==null||x.sesudah===''?'—':x.sesudah)+'</small></span></div>').join(''):(RAW.meta && RAW.meta.versiData>=4?'<p class="hint">Belum ada catatan perubahan yang tersedia.</p>':'<p class="hint">Data riwayat tidak tersedia dari sumber ini.</p>');
 }
