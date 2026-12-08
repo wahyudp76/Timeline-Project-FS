@@ -257,6 +257,10 @@ function renderTimeline(items) {
   filter.value=groups.some(g=>g.name===current) ? current : '';
   renderGantt(items);
 }
+function planWeek(iso){
+ const n=isoDate(iso);if(n===null)return 'Belum ada target';
+ const d=new Date(n);return 'W'+Math.ceil(d.getUTCDate()/7)+' · '+dateShort(iso);
+}
 function renderGantt(items) {
   const extra=items.flatMap(a=>[isoDate(a.a_mulai),isoDate(a.a_selesai)]).filter(x=>x!==null);
   const realDates=extra.map(t=>({r_mulai:new Date(t).toISOString().slice(0,10),r_selesai:new Date(t).toISOString().slice(0,10)}));
@@ -264,9 +268,15 @@ function renderGantt(items) {
   const first=months[0], begin=Date.UTC(first.year,first.month,1), last=months.at(-1), end=Date.UTC(last.year,last.month+1,1), days=end-begin;
   const today=Date.now(), todayPos=today>=begin && today<end ? ((today-begin)/days*100)+'%' : '-100%';
   const filtered=items.filter(a=>!$('#timelineCategory').value||a.item===$('#timelineCategory').value);
-  const boundaries=months.slice(1).map(m=>(Date.UTC(m.year,m.month,1)-begin)/days*100);
-  const grid=boundaries.map(x=>'linear-gradient(to right,transparent calc('+x+'% - 0.5px),#edf1ed '+x+'%,transparent calc('+x+'% + 0.5px))').join(',')||'none';
-  const header='<div class="gantt-head"><div>AKTIVITAS / BENGKEL</div><div class="gantt-months">'+months.map(m=>'<span style="flex:0 0 '+((Date.UTC(m.year,m.month+1,1)-Date.UTC(m.year,m.month,1))/days*100)+'%">'+SHORT_MONTHS[m.month]+' ’'+String(m.year).slice(-2)+'</span>').join('')+'</div></div>'; 
+  const boundaries=months.flatMap(m=>[1,8,15,22,29].map(d=>Date.UTC(m.year,m.month,d)).filter(t=>t>begin&&t<end&&new Date(t).getUTCMonth()===m.month).map(t=>(t-begin)/days*100));
+  const grid=boundaries.map(x=>'linear-gradient(to right,transparent calc('+x+'% - 0.5px),#dfe9e1 '+x+'%,transparent calc('+x+'% + 0.5px))').join(',')||'none';
+  const monthHeader=months.map(m=>{
+    const monthStart=Date.UTC(m.year,m.month,1),next=Date.UTC(m.year,m.month+1,1),ndays=(next-monthStart)/86400000;
+    const cells=[1,8,15,22,29].filter(d=>d<=ndays).map((d,i)=>{const last=Math.min(d+6,ndays);return '<div class="week-cell" style="flex:'+(last-d+1)+' 0 0" title="Tanggal '+d+'–'+last+' '+SHORT_MONTHS[m.month]+' '+m.year+'">W'+(i+1)+'</div>'}).join('');
+    return '<div class="week-month" style="flex:0 0 '+((next-monthStart)/days*100)+'%"><div class="week-month-name">'+SHORT_MONTHS[m.month]+' ’'+String(m.year).slice(-2)+'</div><div class="week-cells">'+cells+'</div></div>';
+  }).join('');
+  const header='<div class="gantt-head weekly-head"><div>AKTIVITAS / BENGKEL</div><div class="gantt-months weekly-months">'+monthHeader+'</div></div>';
+  const innerWidth=265+months.length*205;
   if(scope==='Global PG2'){
     const groups=new Map();
     filtered.forEach(a=>{const key=JSON.stringify([a.item||'',a.deskripsi.trim().toLocaleLowerCase('id-ID')]);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(a);});
@@ -286,12 +296,12 @@ function renderGantt(items) {
           const actual=actualStart!==null&&stop!==null&&stop>=actualStart&&actualRight>actualLeft?'<span class="stack-actual" style="left:'+actualLeft+'%;width:'+(actualRight-actualLeft)+'%;--shop-color:'+SHOP_META[shop].color+'" title="Aktual '+dateLong(a.a_mulai)+' – '+(actualFinish===null?'hari ini (belum selesai dilaporkan)':dateLong(a.a_selesai))+'"></span>':'';
           const progress=isReported(a.progres_aktual)?percent(a.progres_aktual):'—';
           const detail=actualText(a);
-          return '<div class="stack-lane"><div class="stack-shop"><b><i style="background:'+SHOP_META[shop].color+'"></i>'+esc(shop)+'</b><small title="'+esc(statusName(a)+' · '+detail)+'">'+esc(statusName(a))+' · <strong>'+esc(progress)+'</strong></small></div><div class="stack-track" style="--today-x:'+todayPos+';background-image:'+grid+'">'+plan+actual+'</div></div>';
+          return '<div class="stack-lane"><div class="stack-shop"><b><i style="background:'+SHOP_META[shop].color+'"></i>'+esc(shop)+'</b><div class="stack-meta"><small title="'+esc(statusName(a)+' · '+detail)+'">'+esc(statusName(a))+' · <strong>'+esc(progress)+'</strong></small><small class="stack-end">Target '+esc(planWeek(a.r_selesai))+'</small></div></div><div class="stack-track" style="--today-x:'+todayPos+';background-image:'+grid+'">'+plan+actual+'</div></div>';
         }).join('');
       }).join('');
       return '<section class="stack-group"><h4>'+esc(list[0].deskripsi)+' <small>'+esc(list[0].item||'Tanpa kategori')+'</small></h4>'+lanes+'</section>';
     }).join('');
-    $('#gantt').innerHTML='<div class="gantt-scroll gantt-global-scroll"><div class="gantt-inner">'+header+(globalRows||'<div class="gantt-empty">Tidak ada aktivitas untuk kategori ini.</div>')+'</div></div><div class="timeline-foot"><span class="legend-item"><i class="plan-key"></i> Rencana (warna muda)</span><span class="legend-item"><i class="real-key"></i> Waktu aktual (warna tegas)</span><span class="legend-item"><i class="today-key"></i> Hari ini</span>'+SHOPS.map(s=>'<span class="legend-item"><i class="legend-dot" style="background:'+SHOP_META[s].color+'"></i>'+esc(s)+'</span>').join('')+'</div><p class="stack-note">Persentase adalah progres yang dilaporkan, bukan panjang rentang waktu. Tanda — berarti belum dilaporkan. Jika tanggal selesai aktual kosong, rentang aktual ditarik sampai hari ini.</p>';
+    $('#gantt').innerHTML='<div class="gantt-scroll gantt-global-scroll"><div class="gantt-inner weekly-inner" style="min-width:'+innerWidth+'px">'+header+(globalRows||'<div class="gantt-empty">Tidak ada aktivitas untuk kategori ini.</div>')+'</div></div><div class="timeline-foot"><span class="legend-item"><i class="plan-key"></i> Rencana (warna muda)</span><span class="legend-item"><i class="real-key"></i> Waktu aktual (warna tegas)</span><span class="legend-item"><i class="today-key"></i> Hari ini</span>'+SHOPS.map(s=>'<span class="legend-item"><i class="legend-dot" style="background:'+SHOP_META[s].color+'"></i>'+esc(s)+'</span>').join('')+'</div><p class="stack-note">W1: 1–7, W2: 8–14, W3: 15–21, W4: 22–28, W5: 29–akhir bulan. Persentase adalah progres yang dilaporkan, bukan panjang rentang waktu. Tanda — berarti belum dilaporkan. Jika tanggal selesai aktual kosong, rentang aktual ditarik sampai hari ini.</p>';
     return;
   }
   const rows=SHOPS.filter(s=>scope==='Global PG2'||s===scope).map(shop=>{
@@ -311,10 +321,10 @@ function renderGantt(items) {
       const actualBar=start!==null&&actualEnd!==null&&actualEnd>=start&&actualRight>actualLeft?'<span class="gantt-real" style="left:'+actualLeft+'%;width:'+(actualRight-actualLeft)+'%" title="Realisasi: '+dateLong(a.a_mulai)+' – '+(finish!==null?dateLong(a.a_selesai):'hari ini (belum selesai dilaporkan)')+'"></span>':'';
       const pct=isReported(a.progres_aktual)?percent(a.progres_aktual):'Belum dilaporkan';
       const info=a.asset?actualText(a):pct;
-      return '<div class="gantt-row gantt-row-dual"><div class="gantt-name"><span class="gantt-no">#'+a.no+'</span><span class="gantt-details"><span class="gantt-label" title="'+esc(a.deskripsi)+'">'+esc(a.deskripsi)+'</span><small>'+esc(statusName(a))+' · '+esc(info)+'</small><small>Aktual: '+dateShort(a.a_mulai)+' – '+(finish!==null?dateShort(a.a_selesai):'belum selesai dilaporkan')+'</small></span></div><div class="gantt-track" style="--today-x:'+todayPos+';background-image:'+grid+'">'+bar+actualBar+'</div></div>';
+      return '<div class="gantt-row gantt-row-dual"><div class="gantt-name"><span class="gantt-no">#'+a.no+'</span><span class="gantt-details"><span class="gantt-label" title="'+esc(a.deskripsi)+'">'+esc(a.deskripsi)+'</span><small>'+esc(statusName(a))+' · '+esc(info)+'</small><small>Target rencana: '+esc(planWeek(a.r_selesai))+'</small><small>Aktual: '+dateShort(a.a_mulai)+' – '+(finish!==null?dateShort(a.a_selesai):'belum selesai dilaporkan')+'</small></span></div><div class="gantt-track" style="--today-x:'+todayPos+';background-image:'+grid+'">'+bar+actualBar+'</div></div>';
     }).join('');
   }).join('');
-  $('#gantt').innerHTML='<div class="gantt-scroll"><div class="gantt-inner">'+header+(rows||'<div class="gantt-empty">Tidak ada aktivitas untuk kategori ini.</div>')+'</div></div><div class="timeline-foot"><span class="legend-item"><i class="plan-key"></i> Rencana</span><span class="legend-item"><i class="real-key"></i> Rentang aktual (sampai hari ini jika belum selesai)</span><span class="legend-item"><i class="today-key"></i>Hari ini (jika dalam rentang)</span>'+SHOPS.filter(s=>scope==='Global PG2'||s===scope).map(s=>'<span class="legend-item"><i class="legend-dot" style="background:'+SHOP_META[s].color+'"></i>'+esc(s)+'</span>').join('')+'</div>';
+  $('#gantt').innerHTML='<div class="gantt-scroll"><div class="gantt-inner weekly-inner" style="min-width:'+innerWidth+'px">'+header+(rows||'<div class="gantt-empty">Tidak ada aktivitas untuk kategori ini.</div>')+'</div></div><div class="timeline-foot"><span class="legend-item"><i class="plan-key"></i> Rencana</span><span class="legend-item"><i class="real-key"></i> Rentang aktual (sampai hari ini jika belum selesai)</span><span class="legend-item"><i class="today-key"></i>Hari ini (jika dalam rentang)</span>'+SHOPS.filter(s=>scope==='Global PG2'||s===scope).map(s=>'<span class="legend-item"><i class="legend-dot" style="background:'+SHOP_META[s].color+'"></i>'+esc(s)+'</span>').join('')+'</div><p class="stack-note">W1: 1–7, W2: 8–14, W3: 15–21, W4: 22–28, W5: 29–akhir bulan.</p>';
 }
 function filterActivities(items) {
   const q=$('#activitySearch').value.trim().toLocaleLowerCase('id-ID'), c=$('#categoryFilter').value, st=$('#statusFilter').value, at=$('#assetFilter').value;
