@@ -363,64 +363,78 @@ function renderHistory() {
   $('#historyList').innerHTML=entries.length?entries.map(h=>'<div class="history-row"><div class="history-icon"><svg class="icon"><use href="#i-edit"/></svg></div><div><b>'+esc(h.shop)+' · #'+esc(h.no)+' '+esc(h.desc || activities.find(a=>a.bengkel===h.shop&&a.no===h.no)?.deskripsi || '')+' · '+esc(FIELDS[h.field]?.[0]||h.field)+'</b><p>'+esc(h.before ?? '—')+' → '+esc(h.after ?? '—')+' · Pelapor: '+esc(h.reporter||'Tidak diisi')+'</p></div><time>'+esc(formatTime(h.time))+'</time></div>').join(''):'<div class="history-empty"><div class="history-empty-icon"><svg class="icon"><use href="#i-history"/></svg></div><h4>Belum ada riwayat perubahan</h4><p>Perubahan melalui dashboard bengkel akan muncul di sini.</p></div>';
 }
 function formatTime(v) {const d=new Date(v);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(d):'—';}
+function editValue(a,field) {
+  return (field==='selesai_aset'?a.asset?.selesai:field==='target_aset'?a.asset?.target:a[field])??'';
+}
 function editActivity(shop,no) {
   if(!dataReady || syncBusy || saveBusy) return;
   editing=activities.find(a=>a.bengkel===shop && a.no===no);
   if (!editing) return;
   putText('#editTitle',editing.deskripsi);putText('#editSubtitle',editing.bengkel+' · #'+editing.no+' · '+editing.item);
-  const fields=Object.entries(FIELDS).filter(([f])=>{if(!editing.asset)return f!=='selesai_aset'&&f!=='target_aset'; const manual=editing.asset.type==='general'; if(f==='progres_aktual')return manual&&editing.asset.target===null&&editing.asset.selesai===null; if(f==='target_aset')return manual||editing.asset.type==='pipa'; return true;});
-  $('#editField').innerHTML=fields.map(([f,[label]])=>'<option value="'+f+'">'+esc(label)+'</option>').join('');
-  $('#editField').value=editing.asset?(editing.asset.target===null&&['pipa','general'].includes(editing.asset.type)?'target_aset':'selesai_aset'):'progres_aktual';$('#reporter').value='';$('#editPin').value='';putText('#editError','');renderEditValue();$('#editDialog').showModal();$('#editField').focus();
-}
-function renderEditValue() {
-  if (!editing) return;
-  const field=$('#editField').value,type=FIELDS[field][1],v=(field==='selesai_aset'?editing.asset?.selesai:field==='target_aset'?editing.asset?.target:editing[field])??'';
-  let control;
-  if (type==='status'||type==='priority'||type==='assettype') {
-    const options=type==='status'?STATUSES:type==='assettype'?['Engine','Irrigator','Pipa manual','Bukan aset']:['Tinggi','Sedang','Rendah'];
-    control='<select id="editValue" class="form-input"><option value="">— Belum diisi —</option>'+options.map(o=>'<option value="'+esc(o)+'">'+esc(o)+'</option>').join('')+'</select>';
-  } else if (type==='textarea') control='<textarea id="editValue" class="form-input" rows="3" maxlength="500" placeholder="Isi keterangan..."></textarea>';
-  else control='<input id="editValue" class="form-input" type="'+(type==='whole'?'number':type)+'" '+(type==='number'?'min="0" max="100" step="any" inputmode="decimal"':type==='whole'?'min="0" step="1" inputmode="numeric"':'maxlength="500"')+'>'; 
-  $('#valueControl').innerHTML=control;$('#editValue').value=String(v);putText('#editError','');
+  const fields=Object.entries(FIELDS).filter(([f])=>{if(!editing.asset)return f!=='selesai_aset'&&f!=='target_aset';const manual=editing.asset.type==='general';if(f==='progres_aktual')return manual&&editing.asset.target===null&&editing.asset.selesai===null;if(f==='target_aset')return manual||editing.asset.type==='pipa';return true;});
+  $('#editFields').innerHTML=fields.map(([field,[label,type]])=>{
+    const id='edit-'+field, opts=type==='status'?STATUSES:type==='assettype'?['Engine','Irrigator','Pipa manual','Bukan aset']:['Tinggi','Sedang','Rendah'];
+    let control;
+    if(['status','priority','assettype'].includes(type)) control='<select id="'+id+'" data-field="'+field+'" class="form-input"><option value="">— Belum diisi —</option>'+opts.map(o=>'<option value="'+esc(o)+'">'+esc(o)+'</option>').join('')+'</select>';
+    else if(type==='textarea')control='<textarea id="'+id+'" data-field="'+field+'" class="form-input" rows="3" maxlength="300"></textarea>';
+    else control='<input id="'+id+'" data-field="'+field+'" class="form-input" type="'+(type==='whole'?'number':type)+'" '+(type==='number'?'min="0" max="100" step="any" inputmode="decimal"':type==='whole'?'min="0" step="1" inputmode="numeric"':type==='text'?'maxlength="100"':'')+'>';
+    return '<div class="'+(type==='textarea'?'edit-wide':'')+'"><label class="field-label" for="'+id+'">'+esc(label)+'</label>'+control+'</div>';
+  }).join('');
+  $$('#editFields [data-field]').forEach(el=>{const v=String(editValue(editing,el.dataset.field));if(el.tagName==='SELECT'&&v&&!Array.from(el.options).some(o=>o.value===v)){const option=document.createElement('option');option.value=v;option.textContent=v+' (nilai saat ini)';el.append(option);}el.value=v;});
+  $('#reporter').value='';$('#editPin').value='';putText('#editError','');$('#editDialog').showModal();$('#editFields [data-field]')?.focus();
 }
 async function saveEdit(event) {
   event.preventDefault();
-  if (!editing || !dataReady || syncBusy || saveBusy) return;
-  const field=$('#editField').value,type=FIELDS[field][1],raw=$('#editValue').value.trim(),old=(field==='selesai_aset'?editing.asset?.selesai:field==='target_aset'?editing.asset?.target:editing[field])??'';
-  let next=raw;
-  if (type==='number') {
-    if (raw!==''&&!isReported(raw)) {putText('#editError','Masukkan angka antara 0 sampai 100.');return;}
-    next=raw===''?null:Number(raw);
+  if(!editing || !dataReady || syncBusy || saveBusy)return;
+  const snapshot={...editing,asset:editing.asset?{...editing.asset}:null}, changes=[];
+  for(const el of $$('#editFields [data-field]')){
+    const field=el.dataset.field,type=FIELDS[field][1],raw=el.value.trim(),old=editValue(snapshot,field);let next=raw;
+    if(type==='number') {if(raw!==''&&!isReported(raw)){putText('#editError',FIELDS[field][0]+': masukkan angka 0–100.');el.focus();return;}next=raw===''?null:Number(raw);}
+    if(type==='whole'&&raw!==''&&(!/^\d+$/.test(raw)||!Number.isSafeInteger(Number(raw)))){putText('#editError',FIELDS[field][0]+': masukkan bilangan bulat tidak negatif.');el.focus();return;}
+    if(field==='target_aset'&&raw!==''&&Number(raw)===0){putText('#editError','Target harus lebih besar dari 0.');return;}
+    if(type==='date'&&raw!==''&&isoDate(raw)===null){putText('#editError','Tanggal tidak valid.');return;}
+    if(type==='assettype'&&raw!==String(old)&&!['Engine','Irrigator','Pipa manual','Bukan aset'].includes(raw)){putText('#editError','Pilih jenis aset.');return;}
+    if(type==='status'&&raw!==String(old)&&raw&&!STATUSES.includes(raw)||type==='priority'&&raw!==String(old)&&raw&&!['Tinggi','Sedang','Rendah'].includes(raw)){putText('#editError','Pilihan tidak valid.');return;}
+    if(type==='whole'&&raw!=='')next=Number(raw);
+    if(String(next??'')!==String(old??''))changes.push({field,old,next});
   }
-  if (type==='assettype'&&!['Engine','Irrigator','Pipa manual','Bukan aset'].includes(raw)) {putText('#editError','Pilih jenis aset.');return;}
-  if (field==='target_aset'&&raw!==''&&Number(raw)===0) {putText('#editError','Target harus lebih besar dari 0.');return;}
-  if (type==='whole'&&raw!==''&&(!/^\d+$/.test(raw)||!Number.isSafeInteger(Number(raw)))) {putText('#editError','Masukkan bilangan bulat tidak negatif.');return;}
-  if (type==='date'&&raw!==''&&isoDate(raw)===null) {putText('#editError','Tanggal tidak valid.');return;}
-  if (type==='status' && raw && !STATUSES.includes(raw)) {putText('#editError','Status tidak valid.');return;}
-  if (type==='priority' && raw && !['Tinggi','Sedang','Rendah'].includes(raw)) {putText('#editError','Prioritas tidak valid.');return;}
-  if (field==='r_mulai' && raw && editing.r_selesai && isoDate(raw)>isoDate(editing.r_selesai) || field==='r_selesai' && raw && editing.r_mulai && isoDate(raw)<isoDate(editing.r_mulai)) {putText('#editError','Rencana selesai harus pada atau setelah rencana mulai.');return;}
-  if (String(next??'')===String(old??'')) {putText('#editError','Tidak ada perubahan untuk disimpan.');return;}
+  if(!changes.length){putText('#editError','Tidak ada perubahan untuk disimpan.');return;}
+  const byField=f=>changes.find(c=>c.field===f), value=f=>byField(f)?.next??(byField(f)?'':editValue(snapshot,f));
+  if(value('r_mulai')&&value('r_selesai')&&value('r_mulai')>value('r_selesai')){putText('#editError','Rencana selesai harus pada atau setelah rencana mulai.');return;}
+  if(byField('progres_aktual')&&['target_aset','selesai_aset'].some(byField)){putText('#editError','Progres manual tidak dapat disimpan bersama target atau realisasi kuantitas.');return;}
+  if(byField('jenis_aset')&&['target_aset','selesai_aset','progres_aktual'].some(byField)){putText('#editError','Simpan perubahan jenis aset terlebih dahulu, lalu buka edit lagi untuk mengubah target, realisasi, atau progres.');return;}
+  if(byField('target_aset')||byField('selesai_aset')){
+    const target=value('target_aset')===''?null:Number(value('target_aset')),done=value('selesai_aset')===''?null:Number(value('selesai_aset'));
+    if(done!==null&&(target===null||done>target)){putText('#editError','Realisasi tidak boleh melebihi target dan target harus diisi.');return;}
+  }
   const pin=$('#editPin').value;if(!pin){putText('#editError','Masukkan PIN edit web.');return;}
-  const reporter=$('#reporter').value.trim().slice(0,80), submit=$('#editForm button[type="submit"]');
-  saveBusy=true;submit.disabled=true;
+  // Backend v8 menyimpan satu kolom per permintaan. Atur urutan agar nilai antara tetap valid.
+  const order={r_mulai:20,r_selesai:21,target_aset:30,selesai_aset:31};
+  if(byField('r_mulai')&&byField('r_selesai')&&snapshot.r_selesai&&value('r_mulai')&&value('r_mulai')>snapshot.r_selesai){order.r_selesai=19;}
+  if(byField('target_aset')&&byField('selesai_aset')&&snapshot.asset?.selesai!=null&&(value('target_aset')===''||Number(value('target_aset'))<Number(snapshot.asset.selesai))){order.selesai_aset=29;}
+  changes.sort((a,b)=>(order[a.field]??10)-(order[b.field]??10));
+  const reporter=$('#reporter').value.trim().slice(0,80), controls=$$('#editForm input, #editForm select, #editForm textarea, #editForm button');
+  saveBusy=true;controls.forEach(x=>x.disabled=true);let completed=[], current=null, historyWarning=false;
   try {
-    const result=await jsonp({action:'pg2save8',bengkel:editing.bengkel,no:editing.no,field,value:next===null||next===''?'__KOSONG__':String(next),sebelum:String(old??''),target_sebelum:String(editing.asset?.target??''),selesai_sebelum:String(editing.asset?.selesai??''),jenis_sebelum:editing.jenis_aset,nama_sebelum:editing.deskripsi,pin,pelapor:reporter});
-    $('#editPin').value='';
-    if(!result.ok){
-      putText('#editError',result.pesan||'Penyimpanan gagal.');
-      if(result.err==='konflik'){lockData('Data berubah di spreadsheet. Tutup dialog dan tekan tombol sinkron sebelum mengedit lagi.');}
-      return;
+    for(const change of changes){
+      current=change;putText('#editError','Menyimpan '+(completed.length+1)+' dari '+changes.length+': '+FIELDS[change.field][0]+'…');
+      const result=await jsonp({action:'pg2save8',bengkel:snapshot.bengkel,no:snapshot.no,field:change.field,value:change.next===null||change.next===''?'__KOSONG__':String(change.next),sebelum:String(change.old??''),target_sebelum:String(snapshot.asset?.target??''),selesai_sebelum:String(snapshot.asset?.selesai??''),jenis_sebelum:snapshot.jenis_aset,nama_sebelum:snapshot.deskripsi,pin,pelapor:reporter});
+      if(!result.ok){
+        const message=(completed.length?'Sudah tersimpan: '+completed.join(', ')+'. ':'')+'Gagal: '+FIELDS[change.field][0]+'. '+(result.pesan||'Penyimpanan gagal.')+(completed.length?' Perubahan berikutnya belum dikirim. Tutup dialog dan sinkronkan sebelum melanjutkan.':'');
+        if(completed.length||result.err==='konflik')lockData('Penyimpanan terhenti. Tutup dialog dan sinkronkan sebelum mengedit lagi.');
+        putText('#editError',message);return;
+      }
+      completed.push(FIELDS[change.field][0]);historyWarning=historyWarning||/riwayat/i.test(result.pesan||'');
+      if(change.field==='target_aset')snapshot.asset.target=change.next===null||change.next===''?null:Number(change.next);
+      else if(change.field==='selesai_aset')snapshot.asset.selesai=change.next===null||change.next===''?null:Number(change.next);
+      else snapshot[change.field]=change.next;
     }
-    $('#editDialog').close();saveBusy=false;
-    const loaded=await syncData();
-    if(/riwayat/i.test(result.pesan||''))toast('Tersimpan, tetapi riwayat mungkin gagal dicatat.');
-    else if(loaded)toast('Perubahan tersimpan dan data diperbarui.');
-    else toast('Tersimpan, tetapi data terbaru gagal dimuat. Tekan tombol sinkron.');
+    $('#editDialog').close();saveBusy=false;const loaded=await syncData();
+    toast(historyWarning?'Tersimpan, tetapi riwayat mungkin gagal dicatat.':loaded?completed.length+' informasi tersimpan dan data diperbarui.':'Tersimpan, tetapi data terbaru gagal dimuat. Tekan tombol sinkron.');
   }catch(e){
-    $('#editPin').value='';lockData('Hasil penyimpanan belum diketahui. Tutup dialog dan sinkronkan sebelum mencoba kembali.');
-    putText('#editError','Hasil penyimpanan belum diketahui. Tutup dialog dan sinkronkan sebelum mencoba kembali.');
-  }finally{saveBusy=false;submit.disabled=false;}
-
+    lockData('Hasil penyimpanan belum diketahui. Tutup dialog dan sinkronkan sebelum mencoba kembali.');
+    putText('#editError',(completed.length?'Sudah tersimpan: '+completed.join(', ')+'. ':'')+'Hasil '+(current?FIELDS[current.field][0]:'penyimpanan')+' belum diketahui; perubahan berikutnya belum dikirim. Tutup dialog dan sinkronkan untuk memeriksa.');
+  }finally{saveBusy=false;$('#editPin').value='';controls.forEach(x=>x.disabled=false);}
 }
 function csvExport() {
   const list=filterActivities(subset()), headers=['Bengkel','No','Kategori','Aktivitas','Jenis aset','Rencana mulai','Rencana selesai','Target aset','Aset selesai','Status','PIC','Progres aktual (%)','Kendala','Prioritas','Keterangan'];
@@ -450,10 +464,10 @@ function wireEvents() {
   $('#nextPage').addEventListener('click',()=>{tablePage++;renderActivityList()});
   $('#exportButton').addEventListener('click',csvExport);
   $('#syncButton').addEventListener('click',()=>syncData());
-  $('#closeEditor').addEventListener('click',()=>$('#editDialog').close());
-  $('#cancelEditor').addEventListener('click',()=>$('#editDialog').close());
+  $('#closeEditor').addEventListener('click',()=>{if(!saveBusy)$('#editDialog').close()});
+  $('#cancelEditor').addEventListener('click',()=>{if(!saveBusy)$('#editDialog').close()});
   $('#editDialog').addEventListener('close',()=>{editing=null;$('#editPin').value=''});
-  $('#editField').addEventListener('change',renderEditValue);
+  $('#editDialog').addEventListener('cancel',e=>{if(saveBusy)e.preventDefault()});
   $('#editForm').addEventListener('submit',saveEdit);
 }
 function init() {

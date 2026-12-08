@@ -41,3 +41,6 @@
 
 /* Batang aktual adalah persentase dari panjang rencana, bukan tanggal mulai–hari ini. */
 .stack-actual,.gantt-real{min-width:0}.stack-actual{opacity:1}.gantt-real{z-index:2}
+
+/* Form edit beberapa informasi */
+.editor-dialog{width:min(720px,calc(100vw - 26px));max-height:calc(100dvh - 26px);overflow-y:auto}.edit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}.edit-fields .edit-wide{grid-column:1/-1}.edit-fields .field-label{margin-top:13px}@media(max-width:520px){.edit-fields{grid-template-columns:1fr}.edit-fields .edit-wide{grid-column:auto}}
