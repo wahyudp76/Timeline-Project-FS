@@ -217,26 +217,99 @@ function renderTimeline(items) {
   filter.value=groups.some(g=>g.name===current) ? current : '';
   renderGantt(items);
 }
+let ganttView = 'all';
+const DAY = 86400000;
+function isStarted(a) { return ['Berjalan','Selesai'].includes(a.status) || isoDate(a.a_mulai) !== null; }
+function todayUtc() { const n = new Date(); return Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()); }
+function actualSpan(a, today) {
+  const s = isoDate(a.a_mulai); if (s === null) return null;
+  const e = isoDate(a.a_selesai);
+  if (e !== null && e >= s) return {s, e, ongoing:false};
+  if (a.status === 'Berjalan') return {s, e:Math.max(s, today), ongoing:true};
+  return {s, e:s, ongoing:false, noEnd:true};
+}
+function ganttMonths(items) {
+  const today = todayUtc(), dates = [];
+  items.forEach(a => {
+    [a.r_mulai, a.r_selesai, a.a_mulai, a.a_selesai].forEach(v => { const d = isoDate(v); if (d !== null) dates.push(d); });
+    if (a.status === 'Berjalan' && isoDate(a.a_mulai) !== null) dates.push(today);
+  });
+  if (!dates.length) return [];
+  const min = new Date(Math.min(...dates)), max = new Date(Math.max(...dates));
+  let y = min.getUTCFullYear(), m = min.getUTCMonth(); const ly = max.getUTCFullYear(), lm = max.getUTCMonth(), out = [];
+  while (y < ly || y === ly && m <= lm) { out.push({year:y, month:m}); m++; if (m === 12) { m = 0; y++; } }
+  return out;
+}
+function dayDiff(a, b) { return Math.round((a - b) / DAY); }
+function ganttMeta(a, today) {
+  const notes = [], rs = isoDate(a.r_mulai), re = isoDate(a.r_selesai), as = isoDate(a.a_mulai), ae = isoDate(a.a_selesai);
+  if (as !== null && rs !== null) { const d = dayDiff(as, rs); notes.push(d === 0 ? 'Mulai sesuai rencana' : d < 0 ? 'Mulai ' + (-d) + ' hari lebih awal' : 'Mulai terlambat ' + d + ' hari'); }
+  if (ae !== null && re !== null) { const d = dayDiff(ae, re); notes.push(d <= 0 ? 'Selesai ' + (d === 0 ? 'tepat waktu' : (-d) + ' hari lebih cepat') : 'Selesai terlambat ' + d + ' hari'); }
+  if (as !== null && !['Berjalan','Selesai'].includes(a.status)) notes.push('Status perlu diperbarui: realisasi sudah ada');
+  const late = re !== null && re < today && a.status !== 'Selesai';
+  if (late) notes.push('Melewati target rencana ' + dayDiff(today, re) + ' hari');
+  return {notes, late};
+}
 function renderGantt(items) {
-  const months=monthsFor(items);if(!months.length){$('#gantt').innerHTML='<div class="gantt-empty">Tanggal rencana belum tersedia.</div>';return;}
-  const first=months[0], begin=Date.UTC(first.year,first.month,1), last=months.at(-1), end=Date.UTC(last.year,last.month+1,1), days=end-begin;
-  const today=Date.now(), todayPos=today>=begin && today<end ? ((today-begin)/days*100)+'%' : '-100%';
-  const filtered=items.filter(a=>!$('#timelineCategory').value||a.item===$('#timelineCategory').value);
-  const boundaries=months.slice(1).map(m=>(Date.UTC(m.year,m.month,1)-begin)/days*100);
-  const grid=boundaries.map(x=>'linear-gradient(to right,transparent calc('+x+'% - 0.5px),#edf1ed '+x+'%,transparent calc('+x+'% + 0.5px))').join(',')||'none';
-  const header='<div class="gantt-head"><div>AKTIVITAS / BENGKEL</div><div class="gantt-months">'+months.map(m=>'<span style="flex:0 0 '+((Date.UTC(m.year,m.month+1,1)-Date.UTC(m.year,m.month,1))/days*100)+'%">'+SHORT_MONTHS[m.month]+' ’'+String(m.year).slice(-2)+'</span>').join('')+'</div></div>'; 
-  const rows=SHOPS.filter(s=>scope==='Global PG2'||s===scope).map(shop=>{
-    const list=filtered.filter(a=>a.bengkel===shop);
+  const cat = $('#timelineCategory').value;
+  const scoped = items.filter(a => !cat || a.item === cat);
+  const today = todayUtc();
+  const startedAll = scoped.filter(isStarted);
+  const rep = startedAll.filter(a => isReported(a.progres_aktual));
+  const meanStarted = rep.length ? rep.reduce((s, a) => s + Number(a.progres_aktual), 0) / rep.length : null;
+  $('#ganttSummary').innerHTML = [
+    ['started', startedAll.length, 'Sudah dimulai', 'dari ' + scoped.length + ' aktivitas'],
+    ['running', scoped.filter(a => a.status === 'Berjalan').length, 'Berjalan', 'status saat ini'],
+    ['done', scoped.filter(a => a.status === 'Selesai').length, 'Selesai', 'status saat ini'],
+    ['avg', meanStarted === null ? '—' : percent(meanStarted), 'Rata-rata progres', rep.length ? 'dari ' + rep.length + ' yang melapor' : 'belum ada persentase dilaporkan']
+  ].map(([k, n, l, s]) => '<div class="gs-item gs-' + k + '"><strong>' + esc(n) + '</strong><span>' + esc(l) + '</span><small>' + esc(s) + '</small></div>').join('');
+  $$('[data-gview]').forEach(b => { const on = b.dataset.gview === ganttView; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  const months = ganttMonths(scoped);
+  if (!months.length) { $('#gantt').innerHTML = '<div class="gantt-empty">Tanggal rencana maupun realisasi belum tersedia.</div>'; return; }
+  const first = months[0], begin = Date.UTC(first.year, first.month, 1), last = months.at(-1), end = Date.UTC(last.year, last.month + 1, 1), days = end - begin;
+  const pos = t => Math.max(0, Math.min(100, (t - begin) / days * 100));
+  const todayIn = today >= begin && today < end, todayPos = todayIn ? ((today - begin) / days * 100) + '%' : '-100%';
+  const boundaries = months.slice(1).map(m => (Date.UTC(m.year, m.month, 1) - begin) / days * 100);
+  const grid = boundaries.map(x => 'linear-gradient(to right,transparent calc(' + x + '% - 0.5px),#edf1ed ' + x + '%,transparent calc(' + x + '% + 0.5px))').join(',') || 'none';
+  const header = '<div class="gantt-head"><div>AKTIVITAS · STATUS · PROGRES</div><div class="gantt-months">' + months.map(m => '<span style="flex:0 0 ' + ((Date.UTC(m.year, m.month + 1, 1) - Date.UTC(m.year, m.month, 1)) / days * 100) + '%">' + SHORT_MONTHS[m.month] + ' ’' + String(m.year).slice(-2) + '</span>').join('') + '</div></div>';
+  const visibleShops = SHOPS.filter(s => scope === 'Global PG2' || s === scope);
+  const rows = visibleShops.map(shop => {
+    const all = scoped.filter(a => a.bengkel === shop);
+    let list = all.filter(a => ganttView === 'all' || (ganttView === 'started') === isStarted(a));
     if (!list.length) return '';
-    return '<div class="gantt-group"><span>'+esc(shop)+'</span><span>'+list.length+' aktivitas</span></div>'+list.map(a=>{
-      const s=isoDate(a.r_mulai), e=isoDate(a.r_selesai);
-      const left=s!==null?Math.max(0,Math.min(100,(s-begin)/days*100)):0;
-      const right=e!==null?Math.max(0,Math.min(100,(e+86400000-begin)/days*100)):0;
-      const bar=s!==null && e!==null && e>=s && right>left?'<span class="gantt-bar '+shopClass(shop)+'" style="left:'+left+'%;width:'+(right-left)+'%" title="Rencana '+dateLong(a.r_mulai)+' – '+dateLong(a.r_selesai)+'"></span>':'';
-      return '<div class="gantt-row"><div class="gantt-name"><span class="gantt-no">#'+a.no+'</span><span class="gantt-label" title="'+esc(a.deskripsi)+'">'+esc(a.deskripsi)+'</span></div><div class="gantt-track" style="--today-x:'+todayPos+';background-image:'+grid+'">'+bar+'</div></div>';
+    if (ganttView === 'all') list = list.map((a, i) => ({a, i})).sort((x, y) => (isStarted(y.a) - isStarted(x.a)) || x.i - y.i).map(x => x.a);
+    const st = all.filter(isStarted), r = st.filter(a => isReported(a.progres_aktual));
+    const shopMean = r.length ? ' · rata-rata ' + percent(r.reduce((s, a) => s + Number(a.progres_aktual), 0) / r.length) : '';
+    const head = '<div class="gantt-group"><span><i class="legend-dot" style="background:' + SHOP_META[shop].color + '"></i>' + esc(shop) + '</span><span>' + st.length + ' dimulai dari ' + all.length + ' aktivitas' + shopMean + '</span></div>';
+    return head + list.map(a => {
+      const started = isStarted(a), color = SHOP_META[shop].color;
+      const rs = isoDate(a.r_mulai), re = isoDate(a.r_selesai);
+      let plan = '';
+      if (rs !== null && re !== null && re >= rs) { const l = pos(rs), w = pos(re + DAY) - l; plan = '<span class="gantt-plan" style="left:' + l + '%;width:' + w + '%;--c:' + color + '" title="Rencana ' + esc(dateLong(a.r_mulai)) + ' – ' + esc(dateLong(a.r_selesai)) + '"></span>'; }
+      else plan = '<span class="gantt-nodate">Tanggal rencana belum lengkap</span>';
+      const span = actualSpan(a, today);
+      let actual = '', label = '';
+      const prog = isReported(a.progres_aktual) ? Number(a.progres_aktual) : null;
+      if (span) {
+        const l = pos(span.s), r2 = pos(span.e + DAY), w = Math.max(r2 - l, .7);
+        const txt = prog !== null ? percent(prog) : '';
+        const tip = 'Realisasi mulai ' + dateLong(a.a_mulai) + (span.ongoing ? ' – berjalan hingga hari ini' : isoDate(a.a_selesai) !== null ? ' – selesai ' + dateLong(a.a_selesai) : ' (tanggal selesai belum diisi)');
+        actual = '<span class="gantt-actual' + (span.ongoing ? ' ongoing' : '') + (a.status === 'Selesai' ? ' done' : '') + '" style="left:' + l + '%;width:' + w + '%;--c:' + color + '" title="' + esc(tip) + '"></span>';
+        if (txt) { label = l + w > 86 ? '<span class="gantt-pct left" style="right:' + (100 - l + .6) + '%">' + esc(txt) + '</span>' : '<span class="gantt-pct" style="left:' + (l + w + .6) + '%">' + esc(txt) + '</span>'; }
+      } else if (started) {
+        actual = '<span class="gantt-nodate actual">Sudah dimulai, tanggal mulai aktual belum diisi' + (prog !== null ? ' · ' + esc(percent(prog)) : '') + '</span>';
+      } else {
+        actual = '<span class="gantt-nodate actual idle">Belum ada realisasi</span>';
+      }
+      const meta = ganttMeta(a, today);
+      const bar = prog === null ? '<span class="gp-none">% belum dilaporkan</span>' : '<span class="gp-bar"><i style="width:' + prog + '%"></i></span><b>' + esc(percent(prog)) + '</b>';
+      const asset = a.asset && Number(a.asset.target) > 0 ? '<span class="gp-asset">' + esc(a.asset.selesai ?? 0) + '/' + esc(a.asset.target) + ' aset</span>' : '';
+      const note = meta.notes.length ? '<div class="gantt-note' + (meta.late ? ' late' : '') + '">' + esc(meta.notes.join(' · ')) + '</div>' : '';
+      return '<div class="gantt-row ' + (started ? 'is-started' : 'is-idle') + '"><div class="gantt-name"><div class="gantt-title"><span class="gantt-no">#' + a.no + '</span><span class="gantt-label" title="' + esc(a.deskripsi) + '">' + esc(a.deskripsi) + '</span></div><div class="gantt-state"><span class="status-pill ' + statusKind(statusName(a)) + '">' + esc(statusName(a)) + '</span><span class="gp">' + bar + '</span>' + asset + '</div>' + note + '</div><div class="gantt-track" style="--today-x:' + todayPos + ';background-image:' + grid + '">' + plan + actual + label + '</div></div>';
     }).join('');
   }).join('');
-  $('#gantt').innerHTML='<div class="gantt-scroll"><div class="gantt-inner">'+header+(rows||'<div class="gantt-empty">Tidak ada aktivitas untuk kategori ini.</div>')+'</div></div><div class="timeline-foot"><span class="legend-item"><i class="today-key"></i>Hari ini (jika dalam rentang)</span>'+SHOPS.filter(s=>scope==='Global PG2'||s===scope).map(s=>'<span class="legend-item"><i class="legend-dot" style="background:'+SHOP_META[s].color+'"></i>'+esc(s)+'</span>').join('')+'</div>';
+  const todayText = todayIn ? 'Hari ini (' + dateShort(new Date(today).toISOString().slice(0, 10)) + ')' : 'Hari ini (' + dateShort(new Date(today).toISOString().slice(0, 10)) + ') di luar rentang ini';
+  $('#gantt').innerHTML = '<div class="gantt-scroll"><div class="gantt-inner">' + header + (rows || '<div class="gantt-empty">Tidak ada aktivitas untuk filter ini.</div>') + '</div></div><div class="timeline-foot"><span class="legend-item"><i class="key-plan"></i>Rencana</span><span class="legend-item"><i class="key-actual"></i>Realisasi (mulai → selesai)</span><span class="legend-item"><i class="key-actual ongoing"></i>Masih berjalan hingga hari ini</span><span class="legend-item"><i class="today-key"></i>' + esc(todayText) + '</span></div>';
 }
 function filterActivities(items) {
   const q=$('#activitySearch').value.trim().toLocaleLowerCase('id-ID'), c=$('#categoryFilter').value, st=$('#statusFilter').value, at=$('#assetFilter').value;
@@ -364,6 +437,7 @@ function wireEvents() {
   $('#assetFilter').addEventListener('change',()=>{tablePage=0;renderActivityList()});
   $('#statusFilter').addEventListener('change',()=>{tablePage=0;renderActivityList()});
   $('#timelineCategory').addEventListener('change',()=>renderGantt(subset()));
+  $$('[data-gview]').forEach(b=>b.addEventListener('click',()=>{ganttView=b.dataset.gview;renderGantt(subset());}));
   $('#prevPage').addEventListener('click',()=>{if (tablePage>0){tablePage--;renderActivityList();}});
   $('#nextPage').addEventListener('click',()=>{tablePage++;renderActivityList()});
   $('#exportButton').addEventListener('click',csvExport);
