@@ -38,3 +38,6 @@
 
 /* Pembagian minggu dalam bulan: tanggal 1–7, 8–14, dst. */
 .weekly-head{align-items:stretch}.weekly-months{display:flex}.weekly-months .week-month{display:flex;flex-direction:column;border-left:1px solid #dce8df;min-width:0}.week-month-name{text-align:center;padding:7px 2px 5px;color:#4d705e;font-size:10px;font-weight:800}.week-cells{display:flex;border-top:1px solid #e5ece6}.week-cell{text-align:center;border-left:1px solid #e5ece6;padding:5px 1px;font-size:9px;font-weight:700;color:#84998b;min-width:0}.stack-meta{display:flex;align-items:flex-end;flex-direction:column;min-width:0;line-height:1.25}.stack-meta .stack-end{font-size:9px;font-weight:700;color:#3f6b58}.stack-lane{min-height:39px}.stack-plan{top:8px}.stack-actual{top:23px}.weekly-inner .gantt-head{min-width:100%}.weekly-inner .stack-lane,.weekly-inner .gantt-row,.weekly-inner .gantt-group{min-width:100%}
+
+/* Batang aktual adalah persentase dari panjang rencana, bukan tanggal mulai–hari ini. */
+.stack-actual,.gantt-real{min-width:0}.stack-actual{opacity:1}.gantt-real{z-index:2}
