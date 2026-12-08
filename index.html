@@ -12,8 +12,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght,SOFT,WONK@1,9..144,500,0,0&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="pg2-redesign.css?v=26">
-  <script src="pg2-redesign.js?v=31" defer></script>
+  <link rel="stylesheet" href="pg2-redesign.css?v=27">
+  <script src="pg2-redesign.js?v=32" defer></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="icon-sprite" aria-hidden="true">
@@ -39,7 +39,7 @@
 <div class="app-shell">
   <aside class="sidebar" aria-label="Navigasi utama">
     <div class="side-top">
-      <div class="brand"><span class="brand-symbol" aria-hidden="true"><span class="brand-symbol-inner">P<span>2</span></span></span><span class="brand-type"><strong>FIELD SUPPORT</strong><small>OPERATIONS · PG2</small></span></div>
+      <div class="brand"><img class="brand-logo" src="icon-192.png?v=3" alt="" width="44" height="44"><span class="brand-type"><strong>FIELD SUPPORT</strong><small>OPERATIONS · PG2</small></span></div>
       <div class="sidebar-divider"></div>
       <div class="side-label">WORKSPACE</div>
       <nav class="side-nav" aria-label="Halaman dashboard">
@@ -58,7 +58,7 @@
 
   <div class="workspace">
     <header class="topbar">
-      <div class="mobile-brand"><span class="mobile-brand-mark">P<span>2</span></span><span>FIELD SUPPORT<span class="mobile-brand-sub">PG2 / 2027</span></span></div>
+      <div class="mobile-brand"><img class="mobile-brand-logo" src="icon-192.png?v=3" alt="" width="34" height="34"><span>FIELD SUPPORT<span class="mobile-brand-sub">PG2 / 2027</span></span></div>
       <div class="breadcrumbs"><span>Workspace</span><svg class="icon"><use href="#i-chevron"/></svg><strong id="breadcrumb">Ringkasan</strong></div>
       <div class="top-actions"><span class="today" id="todayDate"></span><span class="top-separator"></span><span class="preview-pill" id="connectionPill"><i></i> Memuat</span><button type="button" class="icon-button reset-button" id="syncButton" title="Sinkronkan data" aria-label="Sinkronkan data"><svg class="icon"><use href="#i-rotate"/></svg></button></div>
     </header>
@@ -89,6 +89,8 @@
   </div>
 </div>
 <nav class="mobile-nav" aria-label="Navigasi seluler"><button type="button" class="mobile-nav-link active" data-view="overview" aria-current="page"><svg class="icon"><use href="#i-grid"/></svg><span>Ringkasan</span></button><button type="button" class="mobile-nav-link" data-view="timeline"><svg class="icon"><use href="#i-calendar"/></svg><span>Jadwal</span></button><button type="button" class="mobile-nav-link" data-view="activities"><svg class="icon"><use href="#i-list"/></svg><span>Aktivitas</span></button><button type="button" class="mobile-nav-link" data-view="insights"><svg class="icon"><use href="#i-chart"/></svg><span>Analisis</span></button><button type="button" class="mobile-nav-link" data-view="history"><svg class="icon"><use href="#i-history"/></svg><span>Riwayat</span></button></nav>
+<button type="button" class="back-top" id="backTop" aria-label="Kembali ke atas" title="Kembali ke atas" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<dialog id="syncDialog" class="sync-dialog" aria-labelledby="syncDialogTitle" aria-describedby="syncDialogMessage"><div class="sync-dialog-mark" id="syncDialogMark" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></div><p class="sync-dialog-eyebrow">SINKRONISASI DATA</p><h2 id="syncDialogTitle"></h2><p id="syncDialogMessage"></p><button type="button" class="solid-button sync-dialog-close" id="syncDialogClose">Mengerti</button></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <dialog class="editor-dialog" id="editDialog" aria-labelledby="editTitle"><form id="editForm" novalidate><div class="dialog-header"><span class="dialog-eyebrow">EDIT AKTIVITAS · BENGKEL</span><button type="button" class="dialog-close" id="closeEditor" aria-label="Tutup"><svg class="icon"><use href="#i-close"/></svg></button></div><h2 id="editTitle">Edit aktivitas</h2><p class="dialog-sub" id="editSubtitle"></p><div class="dialog-notice"><svg class="icon"><use href="#i-info"/></svg> Ubah beberapa informasi sekaligus. Setiap kolom disimpan berurutan; jika ada kegagalan, perubahan sebelumnya mungkin sudah tersimpan.</div><div id="editFields" class="edit-fields"></div><p class="field-help">Kosongkan nilai untuk menghapus laporan. Angka 0% tetap dihitung sebagai laporan. Perubahan jenis aset dilakukan terpisah dari target, realisasi, dan progres.</p><label class="field-label" for="reporter">Nama pelapor <span>(opsional, tidak terverifikasi)</span></label><input id="reporter" class="form-input" type="text" maxlength="80" autocomplete="off" placeholder="Mis. Tim lapangan"><label class="field-label" for="editPin">PIN edit web</label><input id="editPin" class="form-input" type="password" autocomplete="off" required><div class="dialog-error" id="editError" role="alert"></div><div class="dialog-actions"><button class="outline-button" type="button" id="cancelEditor">Batal</button><button class="solid-button" type="submit">Simpan perubahan <svg class="icon"><use href="#i-arrow"/></svg></button></div></form></dialog>
 

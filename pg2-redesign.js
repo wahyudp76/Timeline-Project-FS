@@ -68,14 +68,14 @@ function lockData(message){
 async function syncData(){
   if(syncBusy||saveBusy)return false;
   if($('#editDialog').open){toast('Tutup dialog edit sebelum sinkronisasi.');return false;}
-  syncBusy=true;$('#syncButton').disabled=true;
+  syncBusy=true;$('#syncButton').disabled=true;$('#syncButton').classList.add('is-syncing');$('#syncButton').setAttribute('aria-busy','true');$('#syncButton').setAttribute('aria-label','Sedang menyinkronkan data');
   try{
     const d=await jsonp({action:'pg2data8'});validateResponse(d);
     activities=d.activities;history=d.history.map(h=>({shop:h.bengkel,no:h.no,field:h.kolom,before:h.sebelum==null||h.sebelum===''?'—':h.sebelum,after:h.sesudah==null||h.sesudah===''?'—':h.sesudah,reporter:h.pelapor,time:h.waktu}));
     dataReady=true;const stamp=new Date(d.meta.diambil);connection('Tersinkron '+(isNaN(stamp.getTime())?'waktu tidak tersedia':stamp.toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB')+'. Rencana awal perlu konfirmasi masing-masing bengkel.',true);
     render();$$('.view').forEach(p=>p.hidden=p.id!=='view-'+view);return true;
   }catch(e){lockData('Sinkronisasi gagal: '+e.message+' Data tidak ditampilkan dan edit dinonaktifkan. Coba tombol sinkron.');return false}
-  finally{syncBusy=false;$('#syncButton').disabled=false;}
+  finally{syncBusy=false;$('#syncButton').disabled=false;$('#syncButton').classList.remove('is-syncing');$('#syncButton').removeAttribute('aria-busy');$('#syncButton').setAttribute('aria-label','Sinkronkan data');}
 }
 function subset() { return activities.filter(a => scope === 'Global PG2' || a.bengkel === scope); }
 function avg(items) { const report = items.filter(a => isReported(a.progres_aktual)); return report.length ? report.reduce((sum,a) => sum + Number(a.progres_aktual), 0) / report.length : null; }
@@ -463,7 +463,19 @@ function wireEvents() {
   $('#prevPage').addEventListener('click',()=>{if (tablePage>0){tablePage--;renderActivityList();}});
   $('#nextPage').addEventListener('click',()=>{tablePage++;renderActivityList()});
   $('#exportButton').addEventListener('click',csvExport);
-  $('#syncButton').addEventListener('click',()=>syncData());
+  $('#syncButton').addEventListener('click',async()=>{
+    if(syncBusy||saveBusy||$('#editDialog').open)return;
+    const ok=await syncData();
+    putText('#syncDialogTitle',ok?'Sinkronisasi selesai':'Sinkronisasi gagal');
+    putText('#syncDialogMessage',ok?'Data spreadsheet berhasil dimuat. '+$('#connectionMessage').textContent:$('#connectionMessage').textContent);
+    $('#syncDialogMark').classList.toggle('is-error',!ok);
+    $('#syncDialogMark').innerHTML=ok?'<svg class="icon"><use href="#i-check"/></svg>':'<svg class="icon"><use href="#i-close"/></svg>';
+    if(!$('#syncDialog').open)$('#syncDialog').showModal();
+  });
+  $('#syncDialogClose').addEventListener('click',()=>$('#syncDialog').close());
+  const updateBackTop=()=>{$('#backTop').hidden=window.scrollY<320;};
+  window.addEventListener('scroll',updateBackTop,{passive:true});updateBackTop();
+  $('#backTop').addEventListener('click',()=>window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}));
   $('#closeEditor').addEventListener('click',()=>{if(!saveBusy)$('#editDialog').close()});
   $('#cancelEditor').addEventListener('click',()=>{if(!saveBusy)$('#editDialog').close()});
   $('#editDialog').addEventListener('close',()=>{editing=null;$('#editPin').value=''});
