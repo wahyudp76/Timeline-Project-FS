@@ -66,7 +66,9 @@ function lockData(message){
   dataReady=false;activities=[];history=[];$$('.view').forEach(p=>p.hidden=true);putText('#scopeCount','—');connection(message,false);
 }
 async function syncData(){
-  if(syncBusy||saveBusy)return false;syncBusy=true;$('#syncButton').disabled=true;
+  if(syncBusy||saveBusy)return false;
+  if($('#editDialog').open){toast('Tutup dialog edit sebelum sinkronisasi.');return false;}
+  syncBusy=true;$('#syncButton').disabled=true;
   try{
     const d=await jsonp({action:'pg2data8'});validateResponse(d);
     activities=d.activities;history=d.history.map(h=>({shop:h.bengkel,no:h.no,field:h.kolom,before:h.sebelum==null||h.sebelum===''?'—':h.sebelum,after:h.sesudah==null||h.sesudah===''?'—':h.sesudah,reporter:h.pelapor,time:h.waktu}));
@@ -423,7 +425,7 @@ async function saveEdit(event) {
 function csvExport() {
   const list=filterActivities(subset()), headers=['Bengkel','No','Kategori','Aktivitas','Jenis aset','Rencana mulai','Rencana selesai','Target aset','Aset selesai','Status','PIC','Progres aktual (%)','Kendala','Prioritas','Keterangan'];
   const cols=a=>[a.bengkel,a.no,a.item,a.deskripsi,a.jenis_aset,a.r_mulai,a.r_selesai,a.asset?.target??'',a.asset?.selesai??'',statusName(a),a.pic,isReported(a.progres_aktual)?a.progres_aktual:'',a.kendala,a.prioritas,a.keterangan];
-  const cell=value=>{const text=String(value??'');return '"'+(/^[=+@\-\t\r]/.test(text)?"'":'')+text.replace(/"/g,'""')+'"'};
+  const cell=value=>{const text=String(value??'');return '"'+(/^[\s\u0000-\u001f]*[=+@\-\t\r]/.test(text)?"'":'')+text.replace(/"/g,'""')+'"'};
   const csv='\ufeff'+[headers,...list.map(cols)].map(row=>row.map(cell).join(',')).join('\r\n');
   const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
   const a=document.createElement('a');a.href=url;a.download='field-support-pg2-'+scope.toLowerCase().replace(/\s+/g,'-')+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
