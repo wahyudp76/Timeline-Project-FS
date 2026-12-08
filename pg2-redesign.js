@@ -16,9 +16,6 @@ const FIELDS = {
   selesai_aset: ['Jumlah aset selesai', 'whole'],
   target_aset: ['Target pipa', 'whole'],
   kendala: ['Kendala', 'textarea'],
-  tindak_lanjut: ['Tindak lanjut', 'textarea'],
-  target_tindak_lanjut: ['Target tindak lanjut', 'date'],
-  pic_tindak_lanjut: ['PIC tindak lanjut', 'text'],
   prioritas: ['Prioritas', 'priority'],
   keterangan: ['Keterangan', 'textarea']
 };
@@ -329,8 +326,8 @@ async function saveEdit(event) {
 
 }
 function csvExport() {
-  const list=filterActivities(subset()), headers=['Bengkel','No','Kategori','Aktivitas','Jenis aset','Rencana mulai','Rencana selesai','Target aset','Aset selesai','Status','PIC','Progres aktual (%)','Kendala','Tindak lanjut','Prioritas','Keterangan'];
-  const cols=a=>[a.bengkel,a.no,a.item,a.deskripsi,a.jenis_aset,a.r_mulai,a.r_selesai,a.asset?.target??'',a.asset?.selesai??'',statusName(a),a.pic,isReported(a.progres_aktual)?a.progres_aktual:'',a.kendala,a.tindak_lanjut,a.prioritas,a.keterangan];
+  const list=filterActivities(subset()), headers=['Bengkel','No','Kategori','Aktivitas','Jenis aset','Rencana mulai','Rencana selesai','Target aset','Aset selesai','Status','PIC','Progres aktual (%)','Kendala','Prioritas','Keterangan'];
+  const cols=a=>[a.bengkel,a.no,a.item,a.deskripsi,a.jenis_aset,a.r_mulai,a.r_selesai,a.asset?.target??'',a.asset?.selesai??'',statusName(a),a.pic,isReported(a.progres_aktual)?a.progres_aktual:'',a.kendala,a.prioritas,a.keterangan];
   const cell=value=>{const text=String(value??'');return '"'+(/^[=+@\-\t\r]/.test(text)?"'":'')+text.replace(/"/g,'""')+'"'};
   const csv='\ufeff'+[headers,...list.map(cols)].map(row=>row.map(cell).join(',')).join('\r\n');
   const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
