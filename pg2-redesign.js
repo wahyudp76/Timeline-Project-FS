@@ -1,0 +1,353 @@
+/* Dashboard PG2: data dan perubahan melalui Apps Script versi 5. */
+'use strict';
+const SHOPS = ['Central PG2', 'FM4', 'OP2'];
+const SHOP_META = {
+  'Central PG2': { color: '#658cba', className: 'central', initial: 'C' },
+  FM4: { color: '#49b9a1', className: 'fm4', initial: 'F' },
+  OP2: { color: '#a19ad5', className: 'op2', initial: 'O' }
+};
+const FIELDS = {
+  progres_aktual: ['Progres aktual (%)', 'number'],
+  status: ['Status', 'status'],
+  pic: ['PIC bengkel', 'text'],
+  r_mulai: ['Rencana mulai', 'date'],
+  r_selesai: ['Rencana selesai', 'date'],
+  a_mulai: ['Realisasi mulai', 'date'],
+  a_selesai: ['Realisasi selesai', 'date'],
+  kendala: ['Kendala', 'textarea'],
+  tindak_lanjut: ['Tindak lanjut', 'textarea'],
+  target_tindak_lanjut: ['Target tindak lanjut', 'date'],
+  pic_tindak_lanjut: ['PIC tindak lanjut', 'text'],
+  prioritas: ['Prioritas', 'priority'],
+  keterangan: ['Keterangan', 'textarea']
+};
+const STATUSES = ['Direncanakan', 'Berjalan', 'Selesai', 'Tertunda'];
+const COLORS = [
+  ['Belum dilaporkan', '#dfe6e0'], ['Direncanakan', '#7297c5'],
+  ['Berjalan', '#46b7a6'], ['Selesai', '#88bd7c'],
+  ['Tertunda', '#dba07e'], ['Status lain', '#aaabc2']
+];
+const API_URL='https://script.google.com/macros/s/AKfycbxMBkPLBiibdo7pNl110XAEantA0_ADHa4M3WXui5YwEUrjxIFNSDauy1a3eKc5jRfmQQ/exec';
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => [...document.querySelectorAll(sel)];
+const esc = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[ch]));
+const isReported = v => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 100;
+let activities = [];
+let history = [];
+let dataReady = false, syncBusy = false, saveBusy = false, cbSeq = 0;
+let scope = 'Global PG2';
+let view = 'overview';
+let tablePage = 0;
+let editing = null;
+let toastTimer = null;
+const PAGE_SIZE = 9;
+const PAGES = {
+  overview: ['Ringkasan', 'Ringkasan proyek', 'Tiga bengkel, satu pandangan yang lebih jelas.'],
+  timeline: ['Jadwal & milestone', 'Jadwal & milestone', 'Ikuti arah rencana, pahami titik pencapaian.'],
+  activities: ['Aktivitas', 'Daftar aktivitas', 'Detail pekerjaan per bengkel, tanpa kehilangan konteks.'],
+  insights: ['Analisis', 'Analisis proyek', 'Keputusan yang lebih jernih dimulai dari data yang jujur.'],
+  history: ['Riwayat', 'Riwayat perubahan', 'Perubahan yang tercatat melalui dashboard bengkel.']
+};
+
+function jsonp(params,timeout=20000) {
+  return new Promise((resolve,reject)=>{
+    const name='__pg2live'+(++cbSeq), tag=document.createElement('script'), q=new URLSearchParams({...params,callback:name});
+    let finished=false;const timer=setTimeout(()=>finish(null),timeout);
+    function finish(v){if(finished)return;finished=true;clearTimeout(timer);tag.remove();delete window[name];v?resolve(v):reject(new Error('Koneksi gagal atau waktu habis.'));}
+    window[name]=finish;tag.onerror=()=>finish(null);tag.src=API_URL+'?'+q.toString();document.head.appendChild(tag);
+  });
+}
+function connection(text,ok) {putText('#connectionMessage',text);$('#connectionPill').innerHTML='<i></i> '+(ok?'Tersinkron':'Perlu sinkron');}
+function validateResponse(d){
+  if(!d || !d.ok || d.meta?.versiData!==5 || !Array.isArray(d.activities) || !Array.isArray(d.history)) throw new Error(d?.pesan||'Data backend tidak sesuai.');
+  const seen=new Set();d.activities.forEach(a=>{const key=a.bengkel+':'+a.no;if(!SHOPS.includes(a.bengkel)||!Number.isInteger(a.no)||a.no<1||seen.has(key)||typeof a.deskripsi!=='string')throw new Error('Data bengkel tidak valid atau nomor duplikat.');seen.add(key)});
+  const dates=d.activities.flatMap(a=>[isoDate(a.r_mulai),isoDate(a.r_selesai)]).filter(x=>x!==null);
+  if(dates.length && Math.max(...dates)-Math.min(...dates)>200*366*86400000) throw new Error('Rentang tanggal rencana melebihi 200 tahun; periksa tanggal di spreadsheet.');
+}
+function lockData(message){
+  dataReady=false;activities=[];history=[];$$('.view').forEach(p=>p.hidden=true);putText('#scopeCount','—');connection(message,false);
+}
+async function syncData(){
+  if(syncBusy||saveBusy)return false;syncBusy=true;$('#syncButton').disabled=true;
+  try{
+    const d=await jsonp({action:'pg2data'});validateResponse(d);
+    activities=d.activities;history=d.history.map(h=>({shop:h.bengkel,no:h.no,field:h.kolom,before:h.sebelum==null||h.sebelum===''?'—':h.sebelum,after:h.sesudah==null||h.sesudah===''?'—':h.sesudah,reporter:h.pelapor,time:h.waktu}));
+    dataReady=true;const stamp=new Date(d.meta.diambil);connection('Tersinkron '+(isNaN(stamp.getTime())?'waktu tidak tersedia':stamp.toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB')+'. Rencana awal perlu konfirmasi masing-masing bengkel.',true);
+    render();$$('.view').forEach(p=>p.hidden=p.id!=='view-'+view);return true;
+  }catch(e){lockData('Sinkronisasi gagal: '+e.message+' Data tidak ditampilkan dan edit dinonaktifkan. Coba tombol sinkron.');return false}
+  finally{syncBusy=false;$('#syncButton').disabled=false;}
+}
+function subset() { return activities.filter(a => scope === 'Global PG2' || a.bengkel === scope); }
+function avg(items) { const report = items.filter(a => isReported(a.progres_aktual)); return report.length ? report.reduce((sum,a) => sum + Number(a.progres_aktual), 0) / report.length : null; }
+function percent(v) { return v === null ? 'Belum dilaporkan' : Number(v).toLocaleString('id-ID', {maximumFractionDigits:1}) + '%'; }
+function isoDate(s) { if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return null; const n = Date.parse(s + 'T00:00:00Z'); return Number.isFinite(n) && new Date(n).toISOString().slice(0,10) === s ? n : null; }
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+function dateShort(s) { const d = isoDate(s); if (d === null) return '—'; const a = new Date(d); return a.getUTCDate() + ' ' + SHORT_MONTHS[a.getUTCMonth()] + ' ' + String(a.getUTCFullYear()).slice(-2); }
+function dateLong(s) { return isoDate(s) === null ? '—' : new Intl.DateTimeFormat('id-ID', {day:'numeric',month:'long',year:'numeric', timeZone:'UTC'}).format(new Date(isoDate(s))); }
+function shopClass(shop) { return SHOP_META[shop]?.className || 'central'; }
+function statusName(a) { return a.status || 'Belum dilaporkan'; }
+function statusKind(status) { return ({'Belum dilaporkan':'unknown','Direncanakan':'planned','Berjalan':'running','Selesai':'completed','Tertunda':'delayed'})[status] || 'unknown'; }
+function toast(msg) { const el = $('#toast'); el.textContent = msg; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => {el.hidden = true}, 4200); }
+function putText(sel, value) { $(sel).textContent = value; }
+function countStatus(items, name) { return items.filter(a => name === 'Status lain' ? a.status && !STATUSES.includes(a.status) : statusName(a) === name).length; }
+
+function navigate(to) {
+  if (!PAGES[to]) return;
+  view = to;
+  $$('.view').forEach(panel => panel.hidden = !dataReady || panel.id !== 'view-' + to);
+  $$('[data-view]').forEach(btn => { const active = btn.dataset.view === to; btn.classList.toggle('active', active); if (active) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current'); });
+  putText('#breadcrumb', PAGES[to][0]); putText('#pageTitle', PAGES[to][1]); putText('#pageSubtitle', PAGES[to][2]);
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function render() {
+  const items = subset();
+  putText('#scopeCount', items.length + ' aktivitas');
+  renderOverview(items);
+  renderTimeline(items);
+  renderActivities(items);
+  renderInsights(items);
+  renderHistory();
+}
+function renderOverview(items) {
+  const reported = items.filter(a => isReported(a.progres_aktual)).length;
+  const done = items.filter(a => a.status === 'Selesai').length;
+  const mean = avg(items);
+  $('#heroTitle').innerHTML = scope === 'Global PG2' ? 'Satu pandangan untuk<br><em>tiga bengkel.</em>' : 'Fokus pada<br><em>' + esc(scope) + '.</em>';
+  putText('#heroDescription', scope === 'Global PG2' ? 'Rencana kerja, laporan lapangan, dan milestone dalam satu ruang. Yang belum dilaporkan tetap ditampilkan apa adanya.' : 'Pantau rencana dan laporan ' + scope + ' secara terpisah, tanpa mengasumsikan progres yang belum disampaikan.');
+  $('#heroRail').innerHTML = SHOPS.map(shop => {
+    const n = activities.filter(a => a.bengkel === shop).length;
+    return '<div class="hero-rail-row '+(scope === shop ? 'is-active' : '')+'"><i class="hero-rail-node"></i><span class="hero-rail-name">'+esc(shop)+'</span><span class="hero-rail-count"><b>'+n+'</b> aktivitas</span></div>';
+  }).join('');
+  const metrics = [
+    ['Aktivitas terencana', String(items.length), 'Baris aktivitas dalam cakupan', 'i-list'],
+    ['Sudah melapor', reported + ' / ' + items.length, 'Angka progres aktual yang terisi', 'i-chart'],
+    ['Status selesai', String(done), 'Sesuai status yang dilaporkan', 'i-check'],
+    ['Rata-rata aktual', mean === null ? '—' : percent(mean), mean === null ? 'Belum ada laporan aktual' : 'Hanya dari ' + reported + ' aktivitas melapor', 'i-bolt']
+  ];
+  $('#metrics').innerHTML = metrics.map(([label, number, caption, icon], i) => '<article class="metric-card"><div class="metric-head"><span>'+esc(label)+'</span><span class="metric-icon"><svg class="icon"><use href="#'+icon+'"/></svg></span></div><div class="metric-value '+(i === 3 && mean === null ? 'is-empty' : '')+'">'+esc(number)+'</div><div class="metric-caption">'+esc(caption)+'</div></article>').join('');
+  $('#overviewPlan').innerHTML = monthlyChart(items);
+  $('#overviewStatus').innerHTML = statusChart(items);
+  $('#shopSummary').innerHTML = SHOPS.map(shop => {
+    const list = activities.filter(a => a.bengkel === shop), n = list.filter(a => isReported(a.progres_aktual)).length;
+    return '<div class="shop-summary-row"><span class="shop-avatar '+shopClass(shop)+'">'+SHOP_META[shop].initial+'</span><div class="shop-info"><b>'+esc(shop)+'</b><small>'+list.length+' aktivitas dalam rencana</small></div><div class="mini-track" aria-label="'+n+' dari '+list.length+' melapor"><i style="width:'+(list.length ? 100*n/list.length : 0)+'%"></i></div><div class="shop-result"><strong>'+n+' / '+list.length+'</strong><small>melapor</small></div></div>';
+  }).join('');
+  const needs = [
+    ['Status belum dilaporkan', items.filter(a => !a.status).length, 'Belum ada status dari bengkel', 'i-info'],
+    ['PIC belum tercantum', items.filter(a => !a.pic).length, 'Penanggung jawab belum diisi', 'i-list'],
+    ['Progres aktual belum diisi', items.length - reported, 'Tidak dianggap 0% secara otomatis', 'i-chart']
+  ];
+  $('#needsSummary').innerHTML = needs.map(([label,n,desc,icon]) => '<div class="attention-item"><div class="attention-glyph"><svg class="icon"><use href="#'+icon+'"/></svg></div><div class="attention-text"><b>'+esc(label)+'</b><small>'+esc(desc)+'</small></div><strong class="attention-count">'+n+'</strong></div>').join('');
+}
+
+function monthsFor(items) {
+  const dates = items.flatMap(a => [isoDate(a.r_mulai),isoDate(a.r_selesai)]).filter(x => x !== null);
+  if (!dates.length) return [];
+  let min = new Date(Math.min(...dates)), max = new Date(Math.max(...dates));
+  let year = min.getUTCFullYear(), month = min.getUTCMonth(), lastYear = max.getUTCFullYear(), lastMonth = max.getUTCMonth();
+  const months = [];
+  while (year < lastYear || year === lastYear && month <= lastMonth) {months.push({year,month}); month++; if (month===12) {month=0;year++;}}
+  return months;
+}
+function monthlyCounts(items) {
+  const months = monthsFor(items);
+  return months.map(m => {
+    const begin = Date.UTC(m.year,m.month,1), end = Date.UTC(m.year,m.month+1,1)-1;
+    const shops = Object.fromEntries(SHOPS.map(s => [s,items.filter(a => a.bengkel === s && isoDate(a.r_mulai) !== null && isoDate(a.r_selesai) !== null && isoDate(a.r_mulai) <= end && isoDate(a.r_selesai) >= begin).length]));
+    return {...m, shops, total:SHOPS.reduce((sum,s) => sum + shops[s],0)};
+  });
+}
+function monthlyChart(items, tiny=false) {
+  const months = monthlyCounts(items), max = Math.max(1, ...months.map(x=>x.total));
+  if(!months.length)return '<div class="gantt-empty">Tanggal rencana belum tersedia.</div>';
+  if (tiny) return '<div class="insight-mini-plan">'+months.map(m => '<div class="insight-mini-month" title="'+esc(SHORT_MONTHS[m.month])+' '+m.year+': '+m.total+' aktivitas"><b>'+m.total+'</b><span class="insight-mini-bar" style="height:'+(m.total/max*105)+'px"></span></div>').join('')+'</div><div class="insight-mini-labels">'+months.map(m=>'<span>'+SHORT_MONTHS[m.month]+'<br>'+String(m.year).slice(-2)+'</span>').join('')+'</div><div class="chart-footline">Berdasarkan irisan tanggal rencana, bukan pekerjaan yang selesai.</div>';
+  const maxHeight = 145;
+  const grid = [1,.5,0].map(x => '<div class="plot-gridline" style="bottom:'+(x*maxHeight)+'px"><span>'+Math.round(max*x)+'</span></div>').join('');
+  const columns = months.map(m => {
+    const height = m.total/max*maxHeight;
+    const segments = SHOPS.filter(s=>scope==='Global PG2'||s===scope).map(s=>'<span class="month-segment" style="height:'+(m.shops[s]/max*maxHeight)+'px;background:'+SHOP_META[s].color+'"></span>').join('');
+    return '<div class="month-col" tabindex="0" aria-label="'+SHORT_MONTHS[m.month]+' '+m.year+': '+m.total+' aktivitas rencana" title="'+SHORT_MONTHS[m.month]+' '+m.year+': '+m.total+' aktivitas rencana"><div class="month-stack">'+segments+'</div>'+(m.total?'<span class="month-value" style="bottom:'+(height+7)+'px">'+m.total+'</span>':'')+'</div>';
+  }).join('');
+  const legend = SHOPS.filter(s => scope==='Global PG2'||s===scope).map(s=>'<span class="legend-item"><i class="legend-dot" style="background:'+SHOP_META[s].color+'"></i>'+esc(s)+'</span>').join('');
+  const peak = months.reduce((best,m)=>m.total>best.total?m:best,{total:-1});
+  return '<div class="plan-chart" role="img" aria-label="Grafik beban rencana per bulan"><div class="plan-plot">'+grid+columns+'</div><div class="plan-months">'+months.map(m=>'<span>'+SHORT_MONTHS[m.month]+' ’'+String(m.year).slice(-2)+'</span>').join('')+'</div><div class="chart-legend">'+legend+'</div><div class="chart-footline"><svg class="icon"><use href="#i-info"/></svg>Puncak rencana: '+peak.total+' aktivitas pada '+SHORT_MONTHS[peak.month]+' '+peak.year+'. Belum berarti selesai.</div></div>';
+}
+function statusChart(items) {
+  const counts = COLORS.map(([label,color]) => ({label,color,n:countStatus(items,label)}));
+  const total = items.length;
+  const named = items.filter(a => !!a.status).length;
+  let cursor = 0;
+  const stops = counts.filter(x=>x.n>0).map(x=>{let start=cursor;cursor+=x.n/total*100;return x.color+' '+start+'% '+cursor+'%'});
+  const gradient = stops.length ? 'conic-gradient('+stops.join(', ')+')' : '#e7edeb';
+  return '<div class="donut-layout"><div class="donut" role="img" aria-label="'+named+' dari '+total+' aktivitas memiliki status" style="background:'+gradient+'"><div class="donut-inner"><strong>'+named+' / '+total+'</strong><small>STATUS<br>TERISI</small></div></div><div class="donut-legend">'+counts.slice(0,5).map(x=>'<div class="donut-legend-row"><i class="legend-dot" style="background:'+x.color+'"></i><span>'+esc(x.label)+'</span><strong>'+x.n+'</strong></div>').join('')+(counts[5].n?'<div class="donut-legend-row"><i class="legend-dot" style="background:'+counts[5].color+'"></i><span>Status lain</span><strong>'+counts[5].n+'</strong></div>':'')+'</div></div><div class="donut-note">'+(named ? named+' aktivitas memiliki status; '+(total-named)+' masih belum dilaporkan.' : 'Belum ada status yang dilaporkan. Irisan abu-abu bukan status “Direncanakan”.')+'</div>';
+}
+function milestoneGroups(items) {
+  const cats = [...new Set(items.map(a=>a.item || 'Tanpa kategori'))];
+  return cats.map(name => {
+    const group=items.filter(a=>(a.item||'Tanpa kategori')===name);
+    const target=group.every(a=>isoDate(a.r_selesai)!==null) ? group.map(a=>a.r_selesai).sort().at(-1) : '';
+    const completed=group.filter(a=>a.status==='Selesai').length;
+    const achieved=completed===group.length && group.every(a=>isoDate(a.a_selesai)!==null) ? group.map(a=>a.a_selesai).sort().at(-1) : '';
+    return {name,group,target,completed,achieved};
+  });
+}
+function renderTimeline(items) {
+  const groups = milestoneGroups(items), achieved=groups.filter(g=>g.achieved).length;
+  const dates=groups.filter(g=>!!g.target).map(g=>g.target).sort();
+  $('#milestoneStats').innerHTML = [
+    ['◇',groups.length,'Kategori milestone'],
+    ['✓',achieved,'Tercapai dengan tanggal lengkap'],
+    ['↗',dates.length ? dateShort(dates.at(-1)) : '—','Target rencana terakhir']
+  ].map(([icon,num,label])=>'<div class="milestone-stat"><span class="milestone-stat-icon">'+icon+'</span><div><strong>'+esc(num)+'</strong><small>'+esc(label)+'</small></div></div>').join('');
+  $('#milestoneGrid').innerHTML=groups.length?groups.map((g,i)=>'<article class="milestone-card"><div class="milestone-top"><i class="mini-shape"></i>MILESTONE '+String(i+1).padStart(2,'0')+'</div><h4>'+esc(g.name)+'</h4><div class="milestone-bottom"><div><span>TARGET RENCANA</span><b>'+dateShort(g.target)+'</b></div><div class="milestone-progress"><strong>'+g.completed+' / '+g.group.length+'</strong><small>'+(g.achieved?'Tercapai '+dateShort(g.achieved):g.completed===g.group.length?'Tanggal tercapai belum lengkap':'Belum seluruhnya Selesai')+'</small></div></div></article>').join(''):'<div class="gantt-empty">Tidak ada kategori dalam cakupan ini.</div>';
+  const filter=$('#timelineCategory'), current=filter.value;
+  filter.innerHTML='<option value="">Semua kategori</option>'+groups.map(g=>'<option value="'+esc(g.name)+'">'+esc(g.name)+'</option>').join('');
+  filter.value=groups.some(g=>g.name===current) ? current : '';
+  renderGantt(items);
+}
+function renderGantt(items) {
+  const months=monthsFor(items);if(!months.length){$('#gantt').innerHTML='<div class="gantt-empty">Tanggal rencana belum tersedia.</div>';return;}
+  const first=months[0], begin=Date.UTC(first.year,first.month,1), last=months.at(-1), end=Date.UTC(last.year,last.month+1,1), days=end-begin;
+  const today=Date.now(), todayPos=today>=begin && today<end ? ((today-begin)/days*100)+'%' : '-100%';
+  const filtered=items.filter(a=>!$('#timelineCategory').value||a.item===$('#timelineCategory').value);
+  const boundaries=months.slice(1).map(m=>(Date.UTC(m.year,m.month,1)-begin)/days*100);
+  const grid=boundaries.map(x=>'linear-gradient(to right,transparent calc('+x+'% - 0.5px),#edf1ed '+x+'%,transparent calc('+x+'% + 0.5px))').join(',')||'none';
+  const header='<div class="gantt-head"><div>AKTIVITAS / BENGKEL</div><div class="gantt-months">'+months.map(m=>'<span style="flex:0 0 '+((Date.UTC(m.year,m.month+1,1)-Date.UTC(m.year,m.month,1))/days*100)+'%">'+SHORT_MONTHS[m.month]+' ’'+String(m.year).slice(-2)+'</span>').join('')+'</div></div>'; 
+  const rows=SHOPS.filter(s=>scope==='Global PG2'||s===scope).map(shop=>{
+    const list=filtered.filter(a=>a.bengkel===shop);
+    if (!list.length) return '';
+    return '<div class="gantt-group"><span>'+esc(shop)+'</span><span>'+list.length+' aktivitas</span></div>'+list.map(a=>{
+      const s=isoDate(a.r_mulai), e=isoDate(a.r_selesai);
+      const left=s!==null?Math.max(0,Math.min(100,(s-begin)/days*100)):0;
+      const right=e!==null?Math.max(0,Math.min(100,(e+86400000-begin)/days*100)):0;
+      const bar=s!==null && e!==null && e>=s && right>left?'<span class="gantt-bar '+shopClass(shop)+'" style="left:'+left+'%;width:'+(right-left)+'%" title="Rencana '+dateLong(a.r_mulai)+' – '+dateLong(a.r_selesai)+'"></span>':'';
+      return '<div class="gantt-row"><div class="gantt-name"><span class="gantt-no">#'+a.no+'</span><span class="gantt-label" title="'+esc(a.deskripsi)+'">'+esc(a.deskripsi)+'</span></div><div class="gantt-track" style="--today-x:'+todayPos+';background-image:'+grid+'">'+bar+'</div></div>';
+    }).join('');
+  }).join('');
+  $('#gantt').innerHTML='<div class="gantt-scroll"><div class="gantt-inner">'+header+(rows||'<div class="gantt-empty">Tidak ada aktivitas untuk kategori ini.</div>')+'</div></div><div class="timeline-foot"><span class="legend-item"><i class="today-key"></i>Hari ini (jika dalam rentang)</span>'+SHOPS.filter(s=>scope==='Global PG2'||s===scope).map(s=>'<span class="legend-item"><i class="legend-dot" style="background:'+SHOP_META[s].color+'"></i>'+esc(s)+'</span>').join('')+'</div>';
+}
+function filterActivities(items) {
+  const q=$('#activitySearch').value.trim().toLocaleLowerCase('id-ID'), c=$('#categoryFilter').value, st=$('#statusFilter').value;
+  return items.filter(a=>(!c||a.item===c)&&(!st||statusName(a)===st)&&(!q||[String(a.no),a.deskripsi,a.item,a.bengkel,a.pic,a.kendala].join(' ').toLocaleLowerCase('id-ID').includes(q)));
+}
+function renderActivities(items) {
+  const categories=[...new Set(items.map(a=>a.item||'Tanpa kategori'))], dropdown=$('#categoryFilter'), current=dropdown.value;
+  dropdown.innerHTML='<option value="">Semua kategori</option>'+categories.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');
+  dropdown.value=categories.includes(current)?current:'';
+  renderActivityList(items);
+}
+function renderActivityList(items=subset()) {
+  const filtered=filterActivities(items), pages=Math.max(1,Math.ceil(filtered.length/PAGE_SIZE)); tablePage=Math.min(tablePage,pages-1);
+  const visible=filtered.slice(tablePage*PAGE_SIZE,(tablePage+1)*PAGE_SIZE);
+  $('#activityRows').innerHTML=visible.map(a=>'<tr><td><div class="activity-name"><span class="activity-number">'+a.no+'</span><div><b>'+esc(a.deskripsi)+'</b><small>'+esc(a.item)+'</small><small>PIC: '+esc(a.pic||'belum diisi')+'</small>'+(a.kendala?'<small>Kendala: '+esc(a.kendala)+'</small>':'')+'</div></div></td><td><span class="shop-chip '+shopClass(a.bengkel)+'"><i></i>'+esc(a.bengkel)+'</span></td><td><span class="plan-range">'+dateShort(a.r_mulai)+' — '+dateShort(a.r_selesai)+'</span></td><td><span class="status-pill '+statusKind(statusName(a))+'">'+esc(statusName(a))+'</span></td><td><span class="actual-value '+(isReported(a.progres_aktual)?'':'empty')+'">'+(isReported(a.progres_aktual)?esc(percent(a.progres_aktual)):'—')+'</span></td><td><button type="button" class="edit-button" data-edit="'+esc(a.bengkel)+'" data-no="'+a.no+'"><svg class="icon"><use href="#i-edit"/></svg> Edit</button></td></tr>').join('')||'<tr><td colspan="6" class="empty-table">Tidak ada aktivitas yang sesuai filter.</td></tr>';
+  $('#activityCards').innerHTML=visible.map(a=>'<article class="activity-card"><div class="activity-card-top"><span class="activity-number">'+a.no+'</span><span class="status-pill '+statusKind(statusName(a))+'">'+esc(statusName(a))+'</span></div><h4>'+esc(a.deskripsi)+'</h4><span class="activity-card-category">'+esc(a.item)+' · PIC: '+esc(a.pic||'belum diisi')+'</span>'+(a.kendala?'<p class="activity-card-category">Kendala: '+esc(a.kendala)+'</p>':'')+'<div class="activity-card-info"><span class="shop-chip '+shopClass(a.bengkel)+'"><i></i>'+esc(a.bengkel)+'</span><span class="plan-range">'+dateShort(a.r_mulai)+' — '+dateShort(a.r_selesai)+'</span></div><div class="activity-card-bottom"><span class="actual-value '+(isReported(a.progres_aktual)?'':'empty')+'">Aktual: '+(isReported(a.progres_aktual)?esc(percent(a.progres_aktual)):'belum dilaporkan')+'</span><button type="button" class="edit-button" data-edit="'+esc(a.bengkel)+'" data-no="'+a.no+'"><svg class="icon"><use href="#i-edit"/></svg> Edit</button></div></article>').join('')||'<div class="empty-table">Tidak ada aktivitas yang sesuai filter.</div>';
+  putText('#tableCaption',filtered.length ? 'Menampilkan '+(tablePage*PAGE_SIZE+1)+'–'+Math.min((tablePage+1)*PAGE_SIZE,filtered.length)+' dari '+filtered.length+' aktivitas' : '0 aktivitas ditemukan');
+  putText('#pageIndicator',(tablePage+1)+' / '+pages);
+  $('#prevPage').disabled=tablePage<=0;$('#nextPage').disabled=tablePage>=pages-1;
+}
+function renderInsights(items) {
+  $('#insightStatus').innerHTML=statusChart(items);
+  const shops=scope==='Global PG2'?SHOPS:[scope];
+  $('#insightShops').innerHTML=shops.map(shop=>{const list=activities.filter(a=>a.bengkel===shop), n=list.filter(a=>isReported(a.progres_aktual)).length, mean=avg(list);return '<div class="insight-shop-row"><div class="insight-shop-top"><b>'+esc(shop)+'</b><span>'+esc(percent(mean))+'</span></div><div class="insight-shop-sub"><span>'+n+' / '+list.length+' aktivitas melapor</span><span>'+list.filter(a=>a.status==='Selesai').length+' status Selesai</span></div><div class="insight-track"><i style="width:'+(mean??0)+'%;background:'+SHOP_META[shop].color+'"></i></div></div>'}).join('');
+  const groups=milestoneGroups(items);
+  $('#insightCategories').innerHTML=groups.map(g=>{const n=g.group.filter(a=>isReported(a.progres_aktual)).length, mean=avg(g.group);return '<div class="category-row"><div class="category-top"><b>'+esc(g.name)+'</b><span>'+esc(percent(mean))+'</span></div><div class="insight-track"><i style="width:'+(mean??0)+'%"></i></div><div class="category-bottom"><span>'+g.group.length+' aktivitas</span><span>'+n+' / '+g.group.length+' melapor</span></div></div>'}).join('');
+  $('#insightPlan').innerHTML=monthlyChart(items,true);
+}
+function renderHistory() {
+  const entries=history.filter(h=>scope==='Global PG2'||h.shop===scope).slice(0,60);
+  $('#historyList').innerHTML=entries.length?entries.map(h=>'<div class="history-row"><div class="history-icon"><svg class="icon"><use href="#i-edit"/></svg></div><div><b>'+esc(h.shop)+' · #'+esc(h.no)+' '+esc(h.desc || activities.find(a=>a.bengkel===h.shop&&a.no===h.no)?.deskripsi || '')+' · '+esc(FIELDS[h.field]?.[0]||h.field)+'</b><p>'+esc(h.before ?? '—')+' → '+esc(h.after ?? '—')+' · Pelapor: '+esc(h.reporter||'Tidak diisi')+'</p></div><time>'+esc(formatTime(h.time))+'</time></div>').join(''):'<div class="history-empty"><div class="history-empty-icon"><svg class="icon"><use href="#i-history"/></svg></div><h4>Belum ada riwayat perubahan</h4><p>Perubahan melalui dashboard bengkel akan muncul di sini.</p></div>';
+}
+function formatTime(v) {const d=new Date(v);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(d):'—';}
+function editActivity(shop,no) {
+  if(!dataReady || syncBusy || saveBusy) return;
+  editing=activities.find(a=>a.bengkel===shop && a.no===no);
+  if (!editing) return;
+  putText('#editTitle',editing.deskripsi);putText('#editSubtitle',editing.bengkel+' · #'+editing.no+' · '+editing.item);
+  $('#editField').innerHTML=Object.entries(FIELDS).map(([f,[label]])=>'<option value="'+f+'">'+esc(label)+'</option>').join('');
+  $('#editField').value='progres_aktual';$('#reporter').value='';$('#editPin').value='';putText('#editError','');renderEditValue();$('#editDialog').showModal();$('#editField').focus();
+}
+function renderEditValue() {
+  if (!editing) return;
+  const field=$('#editField').value,type=FIELDS[field][1],v=editing[field]??'';
+  let control;
+  if (type==='status'||type==='priority') {
+    const options=type==='status'?STATUSES:['Tinggi','Sedang','Rendah'];
+    control='<select id="editValue" class="form-input"><option value="">— Belum diisi —</option>'+options.map(o=>'<option value="'+esc(o)+'">'+esc(o)+'</option>').join('')+'</select>';
+  } else if (type==='textarea') control='<textarea id="editValue" class="form-input" rows="3" maxlength="500" placeholder="Isi keterangan..."></textarea>';
+  else control='<input id="editValue" class="form-input" type="'+type+'" '+(type==='number'?'min="0" max="100" step="any" inputmode="decimal"':'maxlength="500"')+'>';
+  $('#valueControl').innerHTML=control;$('#editValue').value=String(v);putText('#editError','');
+}
+async function saveEdit(event) {
+  event.preventDefault();
+  if (!editing || !dataReady || syncBusy || saveBusy) return;
+  const field=$('#editField').value,type=FIELDS[field][1],raw=$('#editValue').value.trim(),old=editing[field]??'';
+  let next=raw;
+  if (type==='number') {
+    if (raw!==''&&!isReported(raw)) {putText('#editError','Masukkan angka antara 0 sampai 100.');return;}
+    next=raw===''?null:Number(raw);
+  }
+  if (type==='date'&&raw!==''&&isoDate(raw)===null) {putText('#editError','Tanggal tidak valid.');return;}
+  if (type==='status' && raw && !STATUSES.includes(raw)) {putText('#editError','Status tidak valid.');return;}
+  if (type==='priority' && raw && !['Tinggi','Sedang','Rendah'].includes(raw)) {putText('#editError','Prioritas tidak valid.');return;}
+  if (field==='r_mulai' && raw && editing.r_selesai && isoDate(raw)>isoDate(editing.r_selesai) || field==='r_selesai' && raw && editing.r_mulai && isoDate(raw)<isoDate(editing.r_mulai)) {putText('#editError','Rencana selesai harus pada atau setelah rencana mulai.');return;}
+  if (String(next??'')===String(old??'')) {putText('#editError','Tidak ada perubahan untuk disimpan.');return;}
+  const pin=$('#editPin').value;if(!pin){putText('#editError','Masukkan PIN edit web.');return;}
+  const reporter=$('#reporter').value.trim().slice(0,80), submit=$('#editForm button[type="submit"]');
+  saveBusy=true;submit.disabled=true;
+  try {
+    const result=await jsonp({action:'pg2save',bengkel:editing.bengkel,no:editing.no,field,value:next===null||next===''?'__KOSONG__':String(next),sebelum:String(old??''),pin,pelapor:reporter});
+    $('#editPin').value='';
+    if(!result.ok){
+      putText('#editError',result.pesan||'Penyimpanan gagal.');
+      if(result.err==='konflik'){lockData('Data berubah di spreadsheet. Tutup dialog dan tekan tombol sinkron sebelum mengedit lagi.');}
+      return;
+    }
+    $('#editDialog').close();saveBusy=false;
+    const loaded=await syncData();
+    if(/riwayat/i.test(result.pesan||''))toast('Tersimpan, tetapi riwayat mungkin gagal dicatat.');
+    else if(loaded)toast('Perubahan tersimpan dan data diperbarui.');
+    else toast('Tersimpan, tetapi data terbaru gagal dimuat. Tekan tombol sinkron.');
+  }catch(e){
+    $('#editPin').value='';lockData('Hasil penyimpanan belum diketahui. Tutup dialog dan sinkronkan sebelum mencoba kembali.');
+    putText('#editError','Hasil penyimpanan belum diketahui. Tutup dialog dan sinkronkan sebelum mencoba kembali.');
+  }finally{saveBusy=false;submit.disabled=false;}
+
+}
+function csvExport() {
+  const list=filterActivities(subset()), headers=['Bengkel','No','Kategori','Aktivitas','Rencana mulai','Rencana selesai','Realisasi mulai','Realisasi selesai','Status','PIC','Progres aktual (%)','Kendala','Tindak lanjut','Prioritas','Keterangan'];
+  const cols=a=>[a.bengkel,a.no,a.item,a.deskripsi,a.r_mulai,a.r_selesai,a.a_mulai,a.a_selesai,statusName(a),a.pic,isReported(a.progres_aktual)?a.progres_aktual:'',a.kendala,a.tindak_lanjut,a.prioritas,a.keterangan];
+  const cell=value=>{const text=String(value??'');return '"'+(/^[=+@\-\t\r]/.test(text)?"'":'')+text.replace(/"/g,'""')+'"'};
+  const csv='\ufeff'+[headers,...list.map(cols)].map(row=>row.map(cell).join(',')).join('\r\n');
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  const a=document.createElement('a');a.href=url;a.download='field-support-pg2-'+scope.toLowerCase().replace(/\s+/g,'-')+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  toast('CSV diunduh: '+list.length+' aktivitas.');
+}
+function wireEvents() {
+  document.addEventListener('click',e=>{
+    const nav=e.target.closest('[data-view],[data-goto]');if (nav) {navigate(nav.dataset.view||nav.dataset.goto);return;}
+    const choose=e.target.closest('[data-scope]');if (choose) {
+      scope=choose.dataset.scope;
+      $$('.scope-btn').forEach(x=>{x.classList.toggle('active',x===choose);x.setAttribute('aria-pressed',x===choose?'true':'false')});
+      tablePage=0;$('#timelineCategory').value='';if(dataReady)render();return;
+    }
+    const edit=e.target.closest('[data-edit]');if (edit) editActivity(edit.dataset.edit,Number(edit.dataset.no));
+  });
+  $('#activitySearch').addEventListener('input',()=>{tablePage=0;renderActivityList()});
+  $('#categoryFilter').addEventListener('change',()=>{tablePage=0;renderActivityList()});
+  $('#statusFilter').addEventListener('change',()=>{tablePage=0;renderActivityList()});
+  $('#timelineCategory').addEventListener('change',()=>renderGantt(subset()));
+  $('#prevPage').addEventListener('click',()=>{if (tablePage>0){tablePage--;renderActivityList();}});
+  $('#nextPage').addEventListener('click',()=>{tablePage++;renderActivityList()});
+  $('#exportButton').addEventListener('click',csvExport);
+  $('#syncButton').addEventListener('click',()=>syncData());
+  $('#closeEditor').addEventListener('click',()=>$('#editDialog').close());
+  $('#cancelEditor').addEventListener('click',()=>$('#editDialog').close());
+  $('#editDialog').addEventListener('close',()=>{editing=null;$('#editPin').value=''});
+  $('#editField').addEventListener('change',renderEditValue);
+  $('#editForm').addEventListener('submit',saveEdit);
+}
+function init() {
+  putText('#todayDate',new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'long',year:'numeric'}).format(new Date()));
+  wireEvents();navigate('overview');syncData();
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+init();
