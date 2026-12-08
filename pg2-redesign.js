@@ -203,40 +203,96 @@ function milestoneGroups(items) {
     return {name,group,target,completed,achieved};
   });
 }
+const DAY_MS=86400000;
+let timelineMode='all';
+function todayUTC(){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());return isoDate(p)??Date.UTC(new Date().getFullYear(),new Date().getMonth(),new Date().getDate());}
+function progressOf(a){
+  if(isReported(a.progres_aktual))return {v:Number(a.progres_aktual),src:'laporan'};
+  const x=a.asset;if(x&&!x.warning&&x.target>0&&x.selesai!==null&&x.selesai!==undefined)return {v:Math.min(100,x.selesai/x.target*100),src:'aset'};
+  if(a.status==='Selesai')return {v:100,src:'status'};
+  return null;
+}
+function expectedOf(a,today){const s=isoDate(a.r_mulai),e=isoDate(a.r_selesai);if(s===null||e===null||e<s)return null;if(today<s)return 0;if(today>e)return 100;return Math.min(100,(today-s+DAY_MS)/(e-s+DAY_MS)*100);}
+function healthOf(a,today){
+  const s=isoDate(a.r_mulai),e=isoDate(a.r_selesai),started=isoDate(a.a_mulai)!==null||['Berjalan','Selesai'].includes(a.status);
+  const p=progressOf(a),exp=expectedOf(a,today),fmt=n=>Math.round(n).toLocaleString('id-ID');
+  if(a.status==='Selesai')return {kind:'done',label:'Selesai',started:true,attention:false,p,exp};
+  if(a.status==='Tertunda')return {kind:'late',label:'Tertunda',started,attention:true,p,exp};
+  if(started){
+    if(e!==null&&today>e)return {kind:'late',label:'Lewat target '+fmt((today-e)/DAY_MS)+' hari',started,attention:true,p,exp};
+    if(p&&exp!==null&&p.v<exp-10)return {kind:'behind',label:'Tertinggal '+fmt(exp-p.v)+' poin dari jadwal',started,attention:true,p,exp};
+    if(p)return {kind:'ontrack',label:exp!==null&&p.v>=exp?'Di depan / sesuai jadwal':'Sesuai jadwal',started,attention:false,p,exp};
+    return {kind:'running',label:'Sedang berjalan',started,attention:false,p,exp};
+  }
+  if(s!==null&&today>=s)return {kind:'missed',label:'Belum mulai · terlambat '+fmt((today-s)/DAY_MS)+' hari',started:false,attention:true,p,exp};
+  if(s!==null)return {kind:'upcoming',label:'Mulai '+fmt((s-today)/DAY_MS)+' hari lagi',started:false,attention:false,p,exp};
+  return {kind:'upcoming',label:'Tanggal rencana belum ada',started:false,attention:false,p,exp};
+}
 function renderTimeline(items) {
-  const groups = milestoneGroups(items), achieved=groups.filter(g=>g.achieved).length;
+  const groups = milestoneGroups(items), today=todayUTC();
+  const hs=items.map(a=>healthOf(a,today));
   const dates=groups.filter(g=>!!g.target).map(g=>g.target).sort();
   $('#milestoneStats').innerHTML = [
-    ['◇',groups.length,'Kategori milestone'],
-    ['✓',achieved,'Selesai sesuai status'],
-    ['↗',dates.length ? dateShort(dates.at(-1)) : '—','Target rencana terakhir']
-  ].map(([icon,num,label])=>'<div class="milestone-stat"><span class="milestone-stat-icon">'+icon+'</span><div><strong>'+esc(num)+'</strong><small>'+esc(label)+'</small></div></div>').join('');
-  $('#milestoneGrid').innerHTML=groups.length?groups.map((g,i)=>'<article class="milestone-card"><div class="milestone-top"><i class="mini-shape"></i>MILESTONE '+String(i+1).padStart(2,'0')+'</div><h4>'+esc(g.name)+'</h4><div class="milestone-bottom"><div><span>TARGET RENCANA</span><b>'+dateShort(g.target)+'</b></div><div class="milestone-progress"><strong>'+g.completed+' / '+g.group.length+'</strong><small>'+(g.achieved?'Selesai sesuai status':'Belum seluruhnya Selesai')+'</small></div></div></article>').join(''):'<div class="gantt-empty">Tidak ada kategori dalam cakupan ini.</div>';
+    ['▶',hs.filter(h=>h.started&&h.kind!=='done').length,'Sedang berjalan','run'],
+    ['✓',hs.filter(h=>h.kind==='done').length,'Selesai','done'],
+    ['!',hs.filter(h=>h.attention).length,'Perlu perhatian','warn'],
+    ['↗',dates.length ? dateShort(dates.at(-1)) : '—','Target rencana terakhir','']
+  ].map(([icon,num,label,k])=>'<div class="milestone-stat '+k+'"><span class="milestone-stat-icon">'+icon+'</span><div><strong>'+esc(num)+'</strong><small>'+esc(label)+'</small></div></div>').join('');
+  $('#milestoneGrid').innerHTML=groups.length?groups.map((g,i)=>{
+    const gh=g.group.map(a=>healthOf(a,today)),st=gh.filter(h=>h.started).length,att=gh.filter(h=>h.attention).length,pr=gh.filter(h=>h.p),pv=pr.length?pr.reduce((n,h)=>n+h.p.v,0)/pr.length:null;
+    return '<article class="milestone-card"><div class="milestone-top"><i class="mini-shape"></i>MILESTONE '+String(i+1).padStart(2,'0')+(att?'<span class="ms-flag">'+att+' perlu perhatian</span>':'')+'</div><h4>'+esc(g.name)+'</h4><div class="ms-bar" title="'+st+' dari '+g.group.length+' aktivitas sudah dimulai"><i class="ms-started" style="width:'+(st/g.group.length*100)+'%"></i><i class="ms-done" style="width:'+(g.completed/g.group.length*100)+'%"></i></div><div class="ms-legend"><span><b>'+st+'</b>/'+g.group.length+' dimulai</span><span><b>'+g.completed+'</b> selesai</span><span>'+(pv===null?'progres belum dilaporkan':'rata-rata progres <b>'+percent(pv)+'</b>')+'</span></div><div class="milestone-bottom"><div><span>TARGET RENCANA</span><b>'+dateShort(g.target)+'</b></div><div class="milestone-progress"><small>'+(g.achieved?'Selesai sesuai status':'Belum seluruhnya selesai')+'</small></div></div></article>';
+  }).join(''):'<div class="gantt-empty">Tidak ada kategori dalam cakupan ini.</div>';
   const filter=$('#timelineCategory'), current=filter.value;
   filter.innerHTML='<option value="">Semua kategori</option>'+groups.map(g=>'<option value="'+esc(g.name)+'">'+esc(g.name)+'</option>').join('');
   filter.value=groups.some(g=>g.name===current) ? current : '';
   renderGantt(items);
 }
 function renderGantt(items) {
-  const months=monthsFor(items);if(!months.length){$('#gantt').innerHTML='<div class="gantt-empty">Tanggal rencana belum tersedia.</div>';return;}
+  const today=todayUTC();
+  const all=items.flatMap(a=>[isoDate(a.r_mulai),isoDate(a.r_selesai),isoDate(a.a_mulai),isoDate(a.a_selesai)]).filter(x=>x!==null);
+  if(!all.length){$('#gantt').innerHTML='<div class="gantt-empty">Tanggal rencana belum tersedia.</div>';return;}
+  const lo=new Date(Math.min(...all,today)),hi=new Date(Math.max(...all,today));
+  const months=[];for(let y=lo.getUTCFullYear(),m=lo.getUTCMonth();y<hi.getUTCFullYear()||y===hi.getUTCFullYear()&&m<=hi.getUTCMonth();){months.push({year:y,month:m});if(++m===12){m=0;y++;}}
   const first=months[0], begin=Date.UTC(first.year,first.month,1), last=months.at(-1), end=Date.UTC(last.year,last.month+1,1), days=end-begin;
-  const today=Date.now(), todayPos=today>=begin && today<end ? ((today-begin)/days*100)+'%' : '-100%';
-  const filtered=items.filter(a=>!$('#timelineCategory').value||a.item===$('#timelineCategory').value);
+  const pos=t=>Math.max(0,Math.min(100,(t-begin)/days*100));
+  const todayPos=pos(today+DAY_MS/2);
+  const cat=$('#timelineCategory').value;
+  const rowsData=items.filter(a=>!cat||a.item===cat).map(a=>({a,h:healthOf(a,today)}));
+  const counts={all:rowsData.length,started:rowsData.filter(r=>r.h.started).length,attention:rowsData.filter(r=>r.h.attention).length,upcoming:rowsData.filter(r=>!r.h.started).length};
+  const filtered=rowsData.filter(r=>timelineMode==='all'||(timelineMode==='started'&&r.h.started)||(timelineMode==='attention'&&r.h.attention)||(timelineMode==='upcoming'&&!r.h.started));
   const boundaries=months.slice(1).map(m=>(Date.UTC(m.year,m.month,1)-begin)/days*100);
-  const grid=boundaries.map(x=>'linear-gradient(to right,transparent calc('+x+'% - 0.5px),#edf1ed '+x+'%,transparent calc('+x+'% + 0.5px))').join(',')||'none';
-  const header='<div class="gantt-head"><div>AKTIVITAS / BENGKEL</div><div class="gantt-months">'+months.map(m=>'<span style="flex:0 0 '+((Date.UTC(m.year,m.month+1,1)-Date.UTC(m.year,m.month,1))/days*100)+'%">'+SHORT_MONTHS[m.month]+' ’'+String(m.year).slice(-2)+'</span>').join('')+'</div></div>'; 
+  const grid=boundaries.map(x=>'linear-gradient(to right,transparent calc('+x+'% - 0.5px),#e8eee9 '+x+'%,transparent calc('+x+'% + 0.5px))').join(',')||'none';
+  const tLabel=dateShort(new Date(today).toISOString().slice(0,10));
+  const header='<div class="gantt-head"><div>AKTIVITAS · STATUS REAL</div><div class="gantt-months">'+months.map(m=>'<span style="flex:0 0 '+((Date.UTC(m.year,m.month+1,1)-Date.UTC(m.year,m.month,1))/days*100)+'%">'+SHORT_MONTHS[m.month]+' ’'+String(m.year).slice(-2)+'</span>').join('')+'<em class="gantt-today-tag" style="left:'+todayPos+'%">Hari ini · '+tLabel+'</em></div></div>';
+  const order={late:0,behind:1,missed:2,running:3,ontrack:3,done:4,upcoming:5};
   const rows=SHOPS.filter(s=>scope==='Global PG2'||s===scope).map(shop=>{
-    const list=filtered.filter(a=>a.bengkel===shop);
+    const list=filtered.filter(r=>r.a.bengkel===shop).sort((x,y)=>(order[x.h.kind]-order[y.h.kind])||((isoDate(x.a.r_mulai)??0)-(isoDate(y.a.r_mulai)??0)));
     if (!list.length) return '';
-    return '<div class="gantt-group"><span>'+esc(shop)+'</span><span>'+list.length+' aktivitas</span></div>'+list.map(a=>{
-      const s=isoDate(a.r_mulai), e=isoDate(a.r_selesai);
-      const left=s!==null?Math.max(0,Math.min(100,(s-begin)/days*100)):0;
-      const right=e!==null?Math.max(0,Math.min(100,(e+86400000-begin)/days*100)):0;
-      const bar=s!==null && e!==null && e>=s && right>left?'<span class="gantt-bar '+shopClass(shop)+'" style="left:'+left+'%;width:'+(right-left)+'%" title="Rencana '+dateLong(a.r_mulai)+' – '+dateLong(a.r_selesai)+'"></span>':'';
-      return '<div class="gantt-row"><div class="gantt-name"><span class="gantt-no">#'+a.no+'</span><span class="gantt-label" title="'+esc(a.deskripsi)+'">'+esc(a.deskripsi)+'</span></div><div class="gantt-track" style="--today-x:'+todayPos+';background-image:'+grid+'">'+bar+'</div></div>';
+    const st=list.filter(r=>r.h.started).length;
+    return '<div class="gantt-group"><span><i class="legend-dot" style="background:'+SHOP_META[shop].color+'"></i> '+esc(shop)+'</span><span>'+st+' dari '+list.length+' aktivitas sudah dimulai</span></div>'+list.map(({a,h})=>{
+      const s=isoDate(a.r_mulai), e=isoDate(a.r_selesai), as=isoDate(a.a_mulai), ae=isoDate(a.a_selesai);
+      const color=SHOP_META[shop].color;
+      let bar='';
+      if(s!==null&&e!==null&&e>=s){
+        const l=pos(s),w=Math.max(.6,pos(e+DAY_MS)-l);
+        const fill=h.p?'<i class="plan-fill" style="width:'+h.p.v+'%;background:'+color+'"></i>':'';
+        const expMark=h.started&&h.kind!=='done'&&h.exp!==null&&h.exp>0&&h.exp<100?'<i class="plan-expected" style="left:'+h.exp+'%" title="Seharusnya '+Math.round(h.exp)+'% menurut jadwal"></i>':'';
+        bar+='<span class="plan-bar '+h.kind+'" style="left:'+l+'%;width:'+w+'%;--c:'+color+'" title="Rencana '+dateLong(a.r_mulai)+' – '+dateLong(a.r_selesai)+'">'+fill+expMark+'</span>';
+        const lbl=h.p?percent(h.p.v):h.started?'% ?':'';
+        if(lbl)bar+='<span class="plan-label '+(h.p?'':'muted')+'" style="left:calc('+(l+w)+'% + 6px)">'+esc(lbl)+'</span>';
+      }
+      if(as!==null){
+        const stop=ae!==null?ae+DAY_MS:(a.status==='Selesai'?(as+DAY_MS):today+DAY_MS);
+        const l=pos(as),w=Math.max(.5,pos(stop)-l);
+        bar+='<span class="real-bar '+h.kind+(ae===null&&a.status!=='Selesai'?' ongoing':'')+'" style="left:'+l+'%;width:'+w+'%" title="Realisasi mulai '+dateLong(a.a_mulai)+(ae!==null?' – selesai '+dateLong(a.a_selesai):' – masih berjalan')+'"></span>';
+      }
+      const pText=h.p?'<b>'+esc(percent(h.p.v))+'</b>'+(h.p.src==='aset'&&a.asset?' · '+a.asset.selesai+'/'+a.asset.target+' aset':h.p.src==='laporan'&&a.asset&&a.asset.selesai!=null?' · '+a.asset.selesai+'/'+(a.asset.target??'?')+' aset':''):(h.started?'<span class="muted">% belum dilaporkan</span>':'');
+      return '<div class="gantt-row '+h.kind+'"><div class="gantt-name"><span class="gantt-no">#'+a.no+'</span><div class="gantt-text"><span class="gantt-label" title="'+esc(a.deskripsi)+'">'+esc(a.deskripsi)+'</span><span class="gantt-meta"><span class="health-dot '+h.kind+'"></span>'+esc(h.label)+(pText?' <span class="sep">·</span> '+pText:'')+'</span></div></div><div class="gantt-track" style="--today-x:'+todayPos+'%;background-image:'+grid+'">'+bar+'</div></div>';
     }).join('');
   }).join('');
-  $('#gantt').innerHTML='<div class="gantt-scroll"><div class="gantt-inner">'+header+(rows||'<div class="gantt-empty">Tidak ada aktivitas untuk kategori ini.</div>')+'</div></div><div class="timeline-foot"><span class="legend-item"><i class="today-key"></i>Hari ini (jika dalam rentang)</span>'+SHOPS.filter(s=>scope==='Global PG2'||s===scope).map(s=>'<span class="legend-item"><i class="legend-dot" style="background:'+SHOP_META[s].color+'"></i>'+esc(s)+'</span>').join('')+'</div>';
+  const chips=[['all','Semua'],['started','Sudah dimulai'],['attention','Perlu perhatian'],['upcoming','Belum dimulai']].map(([k,l])=>'<button type="button" class="tl-chip '+(timelineMode===k?'active':'')+(k==='attention'&&counts.attention?' warn':'')+'" data-mode="'+k+'">'+l+' <b>'+counts[k]+'</b></button>').join('');
+  $('#gantt').innerHTML='<div class="tl-chips" role="group" aria-label="Saring timeline">'+chips+'</div><div class="gantt-scroll"><div class="gantt-inner">'+header+(rows||'<div class="gantt-empty">Tidak ada aktivitas untuk saringan ini.</div>')+'</div></div><div class="timeline-foot"><span class="legend-item"><i class="key-plan"></i>Rentang rencana</span><span class="legend-item"><i class="key-fill"></i>Progres aktual (isi batang)</span><span class="legend-item"><i class="key-real"></i>Realisasi berjalan (mulai aktual → hari ini)</span><span class="legend-item"><i class="key-exp"></i>Posisi seharusnya menurut jadwal</span><span class="legend-item"><i class="today-key"></i>Hari ini</span></div>';
+  $$('#gantt .tl-chip').forEach(b=>b.addEventListener('click',()=>{timelineMode=b.dataset.mode;renderGantt(subset());}));
 }
 function filterActivities(items) {
   const q=$('#activitySearch').value.trim().toLocaleLowerCase('id-ID'), c=$('#categoryFilter').value, st=$('#statusFilter').value, at=$('#assetFilter').value;
