@@ -144,6 +144,20 @@ function renderStarted(items) {
   const finished = started.filter(a => a.status === 'Selesai').length;
   const check = started.filter(a => isoDate(a.a_mulai) !== null && !['Berjalan','Selesai'].includes(a.status)).length;
   $('#startedSummary').innerHTML = '<span><b>'+started.length+'</b> sudah dimulai</span><span><b>'+running+'</b> berstatus berjalan</span><span><b>'+finished+'</b> berstatus selesai</span>'+(check?'<span class="started-warning"><b>'+check+'</b> status perlu diperiksa</span>':'');
+  const reportedStarted=started.filter(a=>isReported(a.progres_aktual));
+  const startedAvg=avg(started);
+  $('#startedSummary').innerHTML += '<span class="started-average"><b>'+esc(startedAvg===null?'—':percent(startedAvg))+'</b> rata-rata progres · '+reportedStarted.length+'/'+started.length+' aktivitas dimulai melapor</span>';
+  if(scope==='Global PG2'){
+    const groups=new Map();
+    started.forEach(a=>{const key=JSON.stringify([a.item||'',a.deskripsi.trim().toLocaleLowerCase('id-ID')]);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(a);});
+    $('#startedList').innerHTML=[...groups.values()].map(list=>{
+      const known=list.filter(a=>isReported(a.progres_aktual)),mean=avg(list);
+      const track=mean===null?'<div class="started-unreported">Progres aktual belum dilaporkan</div>':'<div class="started-progress"><div><span>Rata-rata aktivitas yang melapor</span><b>'+esc(percent(mean))+'</b></div><div class="started-track" role="progressbar" aria-label="Rata-rata progres '+esc(list[0].deskripsi)+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+mean+'"><i style="width:'+mean+'%"></i></div></div>';
+      const rows=list.map(a=>'<div class="global-shop-row"><span>'+esc(a.bengkel)+'</span><span>'+esc(statusName(a))+'</span><strong>'+esc(isReported(a.progres_aktual)?percent(a.progres_aktual):'Belum dilaporkan')+'</strong></div>').join('');
+      return '<div class="started-card global-card"><div class="started-card-head"><span class="shop-chip central"><i></i>Global PG2</span><span class="global-coverage">'+list.length+' bengkel dimulai</span></div><h4>'+esc(list[0].deskripsi)+'</h4><p>'+esc(list[0].item||'Tanpa kategori')+' · '+known.length+'/'+list.length+' bengkel dimulai melapor</p>'+track+'<div class="global-shop-list">'+rows+'</div></div>';
+    }).join('')||'<div class="empty-table">Belum ada aktivitas yang tercatat sudah dimulai dalam cakupan ini.</div>';
+    return;
+  }
   $('#startedList').innerHTML = started.map(a => {
     const conflict = isoDate(a.a_mulai) !== null && !['Berjalan','Selesai'].includes(a.status);
     const progress = isReported(a.progres_aktual) ? Number(a.progres_aktual) : null;

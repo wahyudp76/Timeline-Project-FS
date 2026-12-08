@@ -27,3 +27,5 @@
 
 /* Dua jalur: rencana dan tanggal aktual, bukan progres berdasarkan waktu. */
 .gantt-row-dual{min-height:76px}.gantt-row-dual .gantt-name{align-items:flex-start;padding-top:12px}.gantt-details{display:flex;flex-direction:column;gap:4px;min-width:0}.gantt-details small{font-size:10px;color:#698477;white-space:normal}.gantt-row-dual .gantt-bar{top:20px;height:10px;opacity:.42}.gantt-real{position:absolute;top:42px;height:12px;background:#167a60;border-radius:4px;min-width:2px;z-index:2}.plan-key,.real-key{width:15px;height:7px;display:inline-block;border-radius:3px;background:#a9c1c4}.real-key{background:#167a60}
+
+.started-summary .started-average{background:#dff3e8;color:#245e49}.started-summary .started-average b{color:#17694e}.global-coverage{font-size:11px;color:#6d8677;font-weight:700}.global-shop-list{border-top:1px solid #e4eee7;margin-top:14px;padding-top:8px}.global-shop-row{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;padding:5px 0;font-size:11px;color:#668073}.global-shop-row strong{color:#245845;text-align:right}.global-card h4{line-height:1.3}
