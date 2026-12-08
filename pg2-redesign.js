@@ -101,6 +101,7 @@ function render() {
   const items = subset();
   putText('#scopeCount', items.length + ' aktivitas');
   renderOverview(items);
+  renderOperationalHighlights(items);
   renderStarted(items);
   renderTimeline(items);
   renderActivities(items);
@@ -136,6 +137,31 @@ function renderOverview(items) {
     ['Progres aktual belum diisi', items.length - reported, 'Tidak dianggap 0% secara otomatis', 'i-chart']
   ];
   $('#needsSummary').innerHTML = needs.map(([label,n,desc,icon]) => '<div class="attention-item"><div class="attention-glyph"><svg class="icon"><use href="#'+icon+'"/></svg></div><div class="attention-text"><b>'+esc(label)+'</b><small>'+esc(desc)+'</small></div><strong class="attention-count">'+n+'</strong></div>').join('');
+}
+
+function jakartaToday() {
+  const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+  return Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day));
+}
+function overdueItems(items){const today=jakartaToday();return items.filter(a=>isoDate(a.r_selesai)!==null&&isoDate(a.r_selesai)<today&&a.status!=='Selesai').sort((a,b)=>isoDate(a.r_selesai)-isoDate(b.r_selesai));}
+function renderOperationalHighlights(items){
+  const running=countStatus(items,'Berjalan'),delayed=countStatus(items,'Tertunda'),overdue=overdueItems(items).length,reported=items.filter(a=>isReported(a.progres_aktual)).length;
+  const stats=[['Berjalan',running,'Status dilaporkan','positive'],['Tertunda',delayed,'Status dilaporkan','warning'],['Lewat target rencana',overdue,'Belum berstatus Selesai','danger'],['Belum ada progres',items.length-reported,'Dari '+items.length+' aktivitas','muted']];
+  $('#overviewHighlights').innerHTML=stats.map(([label,value,desc,kind])=>'<div class="analysis-highlight '+kind+'"><span>'+esc(label)+'</span><strong>'+value+'</strong><small>'+esc(desc)+'</small></div>').join('');
+}
+function renderDeeperInsights(items){
+  const reported=items.filter(a=>isReported(a.progres_aktual)).length,started=items.filter(a=>['Berjalan','Selesai'].includes(a.status)||isoDate(a.a_mulai)!==null).length,late=overdueItems(items),rate=items.length?100*reported/items.length:null;
+  const kpis=[['Cakupan laporan',rate===null?'—':percent(rate),reported+' dari '+items.length+' aktivitas'],['Sudah dimulai',String(started),'Status Berjalan / Selesai atau mulai aktual'],['Lewat target rencana',String(late.length),'Belum berstatus Selesai'],['Status tertunda',String(countStatus(items,'Tertunda')),'Sesuai laporan status']];
+  $('#insightKpis').innerHTML=kpis.map(([l,v,n])=>'<div class="analysis-kpi"><span>'+esc(l)+'</span><strong>'+esc(v)+'</strong><small>'+esc(n)+'</small></div>').join('');
+  const shops=scope==='Global PG2'?SHOPS:[scope];
+  const statuses=[['Berjalan','#39a88a'],['Selesai','#80b975'],['Tertunda','#d9926e'],['Direncanakan','#7297c5'],['Belum dilaporkan','#b9c6bf'],['Status lain','#a6a9bf']];
+  $('#insightBreakdown').innerHTML=shops.map(shop=>{
+    const list=items.filter(a=>a.bengkel===shop),counts=statuses.map(([label,color])=>({label,color,n:countStatus(list,label)}));
+    const bars=counts.filter(x=>x.n).map(x=>'<span style="width:'+(100*x.n/list.length)+'%;background:'+x.color+'" title="'+esc(x.label)+': '+x.n+'" aria-label="'+esc(x.label)+': '+x.n+'"></span>').join('');
+    const labels=counts.filter(x=>x.n||x.label!=='Status lain').map(x=>'<span><i style="background:'+x.color+'"></i>'+esc(x.label)+' <b>'+x.n+'</b></span>').join('');
+    return '<div class="breakdown-row"><div class="breakdown-head"><b>'+esc(shop)+'</b><span>'+list.length+' aktivitas</span></div><div class="breakdown-track" role="img" aria-label="Distribusi status '+esc(shop)+'">'+bars+'</div><div class="breakdown-labels">'+labels+'</div></div>';
+  }).join('');
+  $('#insightOverdue').innerHTML=late.length?late.slice(0,8).map(a=>'<div class="overdue-row"><div><b>'+esc(a.deskripsi)+'</b><small>'+esc(a.bengkel)+' · '+esc(statusName(a))+'</small></div><div class="overdue-date"><b>'+dateShort(a.r_selesai)+'</b><small>target rencana</small></div></div>').join('')+(late.length>8?'<div class="overdue-more">Menampilkan 8 dari '+late.length+' aktivitas. Lihat tab Aktivitas untuk daftar lengkap.</div>':''):'<div class="analysis-empty">Tidak ada target rencana yang telah lewat dengan status belum Selesai.</div>';
 }
 
 function renderStarted(items) {
@@ -192,7 +218,7 @@ function monthlyChart(items, tiny=false) {
   const columns = months.map(m => {
     const height = m.total/max*maxHeight;
     const segments = SHOPS.filter(s=>scope==='Global PG2'||s===scope).map(s=>'<span class="month-segment" style="height:'+(m.shops[s]/max*maxHeight)+'px;background:'+SHOP_META[s].color+'"></span>').join('');
-    return '<div class="month-col" tabindex="0" aria-label="'+SHORT_MONTHS[m.month]+' '+m.year+': '+m.total+' aktivitas rencana" title="'+SHORT_MONTHS[m.month]+' '+m.year+': '+m.total+' aktivitas rencana"><div class="month-stack">'+segments+'</div>'+(m.total?'<span class="month-value" style="bottom:'+(height+7)+'px">'+m.total+'</span>':'')+'</div>';
+    return '<div class="month-col" tabindex="0" aria-label="'+SHORT_MONTHS[m.month]+' '+m.year+': '+m.total+' aktivitas rencana" title="'+SHORT_MONTHS[m.month]+' '+m.year+': '+m.total+' aktivitas rencana"><div class="month-stack">'+segments+'</div>'+'<span class="month-value" style="bottom:'+(height+7)+'px">'+m.total+'</span>'+'</div>';
   }).join('');
   const legend = SHOPS.filter(s => scope==='Global PG2'||s===scope).map(s=>'<span class="legend-item"><i class="legend-dot" style="background:'+SHOP_META[s].color+'"></i>'+esc(s)+'</span>').join('');
   const peak = months.reduce((best,m)=>m.total>best.total?m:best,{total:-1});
@@ -205,7 +231,7 @@ function statusChart(items) {
   let cursor = 0;
   const stops = counts.filter(x=>x.n>0).map(x=>{let start=cursor;cursor+=x.n/total*100;return x.color+' '+start+'% '+cursor+'%'});
   const gradient = stops.length ? 'conic-gradient('+stops.join(', ')+')' : '#e7edeb';
-  return '<div class="donut-layout"><div class="donut" role="img" aria-label="'+named+' dari '+total+' aktivitas memiliki status" style="background:'+gradient+'"><div class="donut-inner"><strong>'+named+' / '+total+'</strong><small>STATUS<br>TERISI</small></div></div><div class="donut-legend">'+counts.slice(0,5).map(x=>'<div class="donut-legend-row"><i class="legend-dot" style="background:'+x.color+'"></i><span>'+esc(x.label)+'</span><strong>'+x.n+'</strong></div>').join('')+(counts[5].n?'<div class="donut-legend-row"><i class="legend-dot" style="background:'+counts[5].color+'"></i><span>Status lain</span><strong>'+counts[5].n+'</strong></div>':'')+'</div></div><div class="donut-note">'+(named ? named+' aktivitas memiliki status; '+(total-named)+' masih belum dilaporkan.' : 'Belum ada status yang dilaporkan. Irisan abu-abu bukan status “Direncanakan”.')+'</div>';
+  return '<div class="donut-layout"><div class="donut" role="img" aria-label="'+named+' dari '+total+' aktivitas memiliki status" style="background:'+gradient+'"><div class="donut-inner"><strong>'+named+' / '+total+'</strong><small>STATUS<br>TERISI</small></div></div><div class="donut-legend">'+counts.slice(0,5).map(x=>'<div class="donut-legend-row"><i class="legend-dot" style="background:'+x.color+'"></i><span>'+esc(x.label)+'</span><strong>'+x.n+' <small>('+(total?Math.round(x.n/total*100):0)+'%)</small></strong></div>').join('')+(counts[5].n?'<div class="donut-legend-row"><i class="legend-dot" style="background:'+counts[5].color+'"></i><span>Status lain</span><strong>'+counts[5].n+' <small>('+(total?Math.round(counts[5].n/total*100):0)+'%)</small></strong></div>':'')+'</div></div><div class="donut-note">'+(named ? named+' aktivitas memiliki status; '+(total-named)+' masih belum dilaporkan.' : 'Belum ada status yang dilaporkan. Irisan abu-abu bukan status “Direncanakan”.')+'</div>';
 }
 function milestoneGroups(items) {
   const cats = [...new Set(items.map(a=>a.item || 'Tanpa kategori'))];
@@ -317,6 +343,7 @@ function renderActivityList(items=subset()) {
   $('#prevPage').disabled=tablePage<=0;$('#nextPage').disabled=tablePage>=pages-1;
 }
 function renderInsights(items) {
+  renderDeeperInsights(items);
   $('#insightStatus').innerHTML=statusChart(items);
   const shops=scope==='Global PG2'?SHOPS:[scope];
   $('#insightShops').innerHTML=shops.map(shop=>{const list=activities.filter(a=>a.bengkel===shop), n=list.filter(a=>isReported(a.progres_aktual)).length, mean=avg(list);return '<div class="insight-shop-row"><div class="insight-shop-top"><b>'+esc(shop)+'</b><span>'+esc(percent(mean))+'</span></div><div class="insight-shop-sub"><span>'+n+' / '+list.length+' aktivitas melapor</span><span>'+list.filter(a=>a.status==='Selesai').length+' status Selesai</span></div><div class="insight-track"><i style="width:'+(mean??0)+'%;background:'+SHOP_META[shop].color+'"></i></div></div>'}).join('');
