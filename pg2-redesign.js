@@ -301,15 +301,10 @@ function actualText(a) {
  const total=x.target===null?'target belum diisi':x.target+' target';
  return (x.selesai===null?'Belum dilaporkan':x.selesai+' selesai')+' / '+total+(isReported(a.progres_aktual)?' · '+percent(a.progres_aktual):'');
 }
-function renderAssetSummary(items){
- const asset=items.filter(a=>a.asset),groups=[...new Set(asset.map(a=>a.deskripsi+'|'+a.jenis_aset))];
- $('#assetSummary').innerHTML=groups.map(key=>{const list=asset.filter(a=>a.deskripsi+'|'+a.jenis_aset===key), known=list.filter(a=>a.asset.selesai!==null&&!a.asset.warning&&a.asset.target!==null), missing=list.length-known.length, target=list.every(a=>a.asset.target!==null&&!a.asset.warning)?list.reduce((n,a)=>n+a.asset.target,0):null, count=known.reduce((n,a)=>n+a.asset.selesai,0), label=target===null?'target belum lengkap':target+' target';return '<div class="asset-summary-item"><b>'+esc(list[0].deskripsi)+'</b><span>'+(known.length?count+' selesai dilaporkan':'Belum ada laporan')+' / '+esc(label)+'</span><small>'+known.length+' / '+list.length+' bengkel melapor'+(missing?' · '+missing+' belum lengkap':'')+'</small></div>'}).join('');
-}
 function renderActivities(items) {
   const categories=[...new Set(items.map(a=>a.item||'Tanpa kategori'))], dropdown=$('#categoryFilter'), current=dropdown.value;
   dropdown.innerHTML='<option value="">Semua kategori</option>'+categories.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');
   dropdown.value=categories.includes(current)?current:'';
-  renderAssetSummary(items);
   renderActivityList(items);
 }
 function renderActivityList(items=subset()) {
