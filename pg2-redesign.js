@@ -47,7 +47,7 @@ const PAGES = {
   history: ['Riwayat', 'Riwayat perubahan', 'Perubahan yang tercatat melalui dashboard bengkel.']
 };
 
-function jsonp(params,timeout=20000) {
+function jsonp(params,timeout=65000) {
   return new Promise((resolve,reject)=>{
     const name='__pg2live'+(++cbSeq), tag=document.createElement('script'), q=new URLSearchParams({...params,callback:name});
     let finished=false;const timer=setTimeout(()=>finish(null),timeout);
