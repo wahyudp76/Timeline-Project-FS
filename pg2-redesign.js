@@ -101,6 +101,7 @@ function render() {
   const items = subset();
   putText('#scopeCount', items.length + ' aktivitas');
   renderOverview(items);
+  renderStarted(items);
   renderTimeline(items);
   renderActivities(items);
   renderInsights(items);
@@ -135,6 +136,20 @@ function renderOverview(items) {
     ['Progres aktual belum diisi', items.length - reported, 'Tidak dianggap 0% secara otomatis', 'i-chart']
   ];
   $('#needsSummary').innerHTML = needs.map(([label,n,desc,icon]) => '<div class="attention-item"><div class="attention-glyph"><svg class="icon"><use href="#'+icon+'"/></svg></div><div class="attention-text"><b>'+esc(label)+'</b><small>'+esc(desc)+'</small></div><strong class="attention-count">'+n+'</strong></div>').join('');
+}
+
+function renderStarted(items) {
+  const started = items.filter(a => ['Berjalan','Selesai'].includes(a.status) || isoDate(a.a_mulai) !== null);
+  const running = started.filter(a => a.status === 'Berjalan').length;
+  const finished = started.filter(a => a.status === 'Selesai').length;
+  const check = started.filter(a => isoDate(a.a_mulai) !== null && !['Berjalan','Selesai'].includes(a.status)).length;
+  $('#startedSummary').innerHTML = '<span><b>'+started.length+'</b> sudah dimulai</span><span><b>'+running+'</b> berstatus berjalan</span><span><b>'+finished+'</b> berstatus selesai</span>'+(check?'<span class="started-warning"><b>'+check+'</b> status perlu diperiksa</span>':'');
+  $('#startedList').innerHTML = started.map(a => {
+    const conflict = isoDate(a.a_mulai) !== null && !['Berjalan','Selesai'].includes(a.status);
+    const progress = isReported(a.progres_aktual) ? Number(a.progres_aktual) : null;
+    const track = progress === null ? '<div class="started-unreported">Persentase aktual belum dilaporkan</div>' : '<div class="started-progress"><div><span>Progres aktual dilaporkan</span><b>'+esc(percent(progress))+'</b></div><div class="started-track" role="progressbar" aria-label="Progres aktual '+esc(a.deskripsi)+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'"><i style="width:'+progress+'%"></i></div></div>';
+    return '<div class="started-card"><div class="started-card-head"><span class="shop-chip '+shopClass(a.bengkel)+'"><i></i>'+esc(a.bengkel)+'</span><span class="status-pill '+statusKind(statusName(a))+'">'+esc(statusName(a))+'</span></div><h4>'+esc(a.deskripsi)+'</h4><p>PIC: '+esc(a.pic||'belum diisi')+'</p><div class="started-dates"><span>Mulai aktual <b>'+dateShort(a.a_mulai)+'</b></span><span>Target rencana <b>'+dateShort(a.r_selesai)+'</b></span></div>'+track+(a.asset?'<div class="started-asset">Aset: '+esc(actualText(a))+'</div>':'')+(a.kendala?'<div class="started-warning">Kendala: '+esc(a.kendala)+'</div>':'')+(conflict?'<div class="started-warning">Tanggal mulai aktual terisi, tetapi status bukan Berjalan / Selesai.</div>':'')+'</div>';
+  }).join('') || '<div class="empty-table">Belum ada aktivitas yang tercatat sudah dimulai dalam cakupan ini.</div>';
 }
 
 function monthsFor(items) {
