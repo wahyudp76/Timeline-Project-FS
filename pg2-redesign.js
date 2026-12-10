@@ -325,12 +325,13 @@ function renderGantt(items) {
 }
 function filterActivities(items) {
   const q=$('#activitySearch').value.trim().toLocaleLowerCase('id-ID'), c=$('#categoryFilter').value, st=$('#statusFilter').value, at=$('#assetFilter').value;
-  return items.filter(a=>(!c||a.item===c)&&(!st||statusName(a)===st)&&(!at||a.jenis_aset===at)&&(!q||[String(a.no),a.deskripsi,a.item,a.bengkel,a.pic,a.kendala].join(' ').toLocaleLowerCase('id-ID').includes(q)));
+  return items.filter(a=>(!c||(a.item||'Tanpa kategori')===c)&&(!st||statusName(a)===st)&&(!at||a.jenis_aset===at)&&(!q||[String(a.no),a.deskripsi,a.item,a.bengkel,a.pic,a.kendala].join(' ').toLocaleLowerCase('id-ID').includes(q)));
 }
 function actualText(a) {
  if(!a.asset)return isReported(a.progres_aktual)?percent(a.progres_aktual):'Belum dilaporkan';
  const x=a.asset;
  if(x.warning)return 'Periksa data aset: '+x.warning;
+ if(x.type==='general'&&x.target===null&&x.selesai===null&&isReported(a.progres_aktual))return percent(a.progres_aktual)+' · progres manual';
  const total=x.target===null?'target belum diisi':x.target+' target';
  return (x.selesai===null?'Belum dilaporkan':x.selesai+' selesai')+' / '+total+(isReported(a.progres_aktual)?' · '+percent(a.progres_aktual):'');
 }
