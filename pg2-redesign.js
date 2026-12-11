@@ -264,12 +264,11 @@ function planWeek(iso){
  const d=new Date(n);return 'W'+Math.ceil(d.getUTCDate()/7)+' · '+dateShort(iso);
 }
 function renderGantt(items) {
-  const extra=items.flatMap(a=>[isoDate(a.a_mulai),isoDate(a.a_selesai)]).filter(x=>x!==null);
-  const realDates=extra.map(t=>({r_mulai:new Date(t).toISOString().slice(0,10),r_selesai:new Date(t).toISOString().slice(0,10)}));
-  const months=monthsFor(items.concat(realDates));if(!months.length){$('#gantt').innerHTML='<div class="gantt-empty">Tanggal rencana belum tersedia.</div>';return;}
+  // Sumbu jadwal mengikuti rencana; tanggal aktual tetap ditampilkan sebagai teks.
+  const months=monthsFor(items);if(!months.length){$('#gantt').innerHTML='<div class="gantt-empty">Tanggal rencana belum tersedia.</div>';return;}
   const first=months[0], begin=Date.UTC(first.year,first.month,1), last=months.at(-1), end=Date.UTC(last.year,last.month+1,1), days=end-begin;
   const today=Date.now(), todayPos=today>=begin && today<end ? ((today-begin)/days*100)+'%' : '-100%';
-  const filtered=items.filter(a=>!$('#timelineCategory').value||a.item===$('#timelineCategory').value);
+  const filtered=items.filter(a=>!$('#timelineCategory').value||(a.item||'Tanpa kategori')===$('#timelineCategory').value);
   const boundaries=months.flatMap(m=>[1,8,15,22,29].map(d=>Date.UTC(m.year,m.month,d)).filter(t=>t>begin&&t<end&&new Date(t).getUTCMonth()===m.month).map(t=>(t-begin)/days*100));
   const grid=boundaries.map(x=>'linear-gradient(to right,transparent calc('+x+'% - 0.5px),#dfe9e1 '+x+'%,transparent calc('+x+'% + 0.5px))').join(',')||'none';
   const monthHeader=months.map(m=>{
