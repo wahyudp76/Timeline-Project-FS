@@ -8,10 +8,12 @@ const assert=require('node:assert/strict');
   for(const size of [{width:1440,height:900},{width:390,height:844},{width:320,height:700}]){
    const context=await browser.newContext({viewport:size,serviceWorkers:'block'}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    const fs=require('node:fs');
-   await page.route('**/pg2-redesign.js*',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync('pg2-redesign.js','utf8').replace("const API_URL='';","const API_URL='https://script.google.com/test/exec';")}));
+   const source=fs.readFileSync('pg2-redesign.js','utf8').replace(/const API_URL='[^']*';/,"const API_URL='https://script.google.com/test/exec';");
+   assert.ok(source.includes("const API_URL='https://script.google.com/test/exec';"),'Uji wajib memakai endpoint tiruan');
+   await page.route('**/pg2-redesign.js*',r=>r.fulfill({contentType:'application/javascript',body:source}));
    const editable=['jenis_aset','status','pic','r_mulai','r_selesai','selesai_aset','kendala','prioritas','keterangan'];
    const activities=['Central PG2','FM4','OP2'].map(bengkel=>({bengkel,no:1,item:'UNIT',deskripsi:'Aktivitas uji',pic:'Tim lama',r_mulai:'2026-12-01',r_selesai:'2027-01-01',status:'Berjalan',prioritas:'Tinggi',jenis_aset:'Engine',asset:{type:'engine',target:44,selesai:1,warning:''},progres_aktual:2.27,kendala:'',keterangan:'',revision:'a'.repeat(64),editable}));
-   let writes=[],status='ok';
+   let writes=[],status='ok',allowEdit=false;
    await page.route('https://script.google.com/**',async route=>{
     const req=route.request(),u=new URL(req.url());
     if(req.method()==='POST'){
@@ -19,11 +21,13 @@ const assert=require('node:assert/strict');
       if(status==='ok'){const a=activities.find(x=>x.bengkel===body.bengkel);for(const c of body.changes){if(c.field==='selesai_aset')a.asset.selesai=c.value;else a[c.field]=c.value;}}
       return route.fulfill({status:200,body:''});
     }
-    const cb=u.searchParams.get('callback');const data=u.searchParams.get('action')==='result'?(status==='ok'?{ok:true}:{ok:false,err:'konflik',pesan:'Data berubah'}):{ok:true,meta:{versiData:1,backend:'pg2-2027-v1',editEnabled:true,diambil:new Date().toISOString()},activities,history:[]};
+    const cb=u.searchParams.get('callback');const data=u.searchParams.get('action')==='result'?(status==='ok'?{ok:true}:{ok:false,err:'konflik',pesan:'Data berubah'}):{ok:true,meta:{versiData:1,backend:'pg2-2027-v1',editEnabled:allowEdit,diambil:new Date().toISOString()},activities,history:[]};
     return route.fulfill({contentType:'application/javascript',body:`${cb}(${JSON.stringify(data)});`});
    });
    await page.route('https://fonts.googleapis.com/**',r=>r.abort());
    await page.goto(process.env.AUDIT_BASE_URL,{waitUntil:'domcontentloaded'});await page.waitForSelector('#view-overview:not([hidden])');
+   await page.locator('[data-view="activities"]:visible').first().click();assert.equal(await page.locator('.edit-button:visible').first().isDisabled(),true);
+   allowEdit=true;await page.locator('#syncButton').click();await page.waitForSelector('#syncDialog[open]');await page.locator('#syncDialogClose').click();await page.waitForFunction(()=>!document.querySelector('.edit-button').disabled);
    for(const view of ['timeline','activities','insights','history','overview']){await page.locator(`[data-view="${view}"]:visible`).first().click();await page.waitForSelector(`#view-${view}:not([hidden])`);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth),true);}
    await page.locator('[data-view="activities"]:visible').first().click();await page.locator('.edit-button:visible').first().click();
    await page.locator('#edit-pic').fill('Tim baru');await page.locator('#edit-status').selectOption('Tertunda');await page.locator('#editPin').fill('contoh-kunci-simulasi-yang-panjang');await page.locator('#editForm button[type=submit]').click();

@@ -12,7 +12,7 @@ Dashboard untuk Central PG2, FM4 dan OP2, disajikan melalui [GitHub Pages](https
 | `manifest.webmanifest`, `sw.js`, `icon-*.png` | PWA dan app-shell |
 | `test/`, `scripts/audit-browser.cjs` | Tes sintetis tanpa penulisan produksi |
 
-`API_URL` di `pg2-redesign.js` sengaja kosong sampai URL `/exec` deployment baru tersedia; saat kosong dashboard tidak dapat sinkron. Mengubah GitHub Pages **tidak** membuat atau memperbarui deployment Apps Script. Ikuti panduan backend untuk mengonfigurasi Script properties dan layanan Google Sheets API.
+`API_URL` di `pg2-redesign.js` menunjuk web app Apps Script yang diberikan pemilik; spreadsheet tujuan diatur pada Script properties `SPREADSHEET_ID` di proyek Apps Script. Pastikan nilai lengkapnya sesuai dengan Timeline FS. Mengubah GitHub Pages **tidak** membuat atau memperbarui deployment Apps Script. Ikuti panduan backend untuk mengonfigurasi Script properties dan layanan Google Sheets API.
 
 Backend baru membaca kolom yang digunakan dari tiga tab bengkel serta sampai 100 baris terakhir tab `Riwayat Bengkel PG2`, tanpa cache data server. Progres dari rumus tidak dianggap laporan jika jumlah selesai kosong. Nomor duplikat atau header yang berubah menyebabkan pembacaan gagal agar data tidak ditampilkan secara keliru. Riwayat hanya mencakup perubahan yang dicatat backend, bukan edit langsung di spreadsheet; nama pelapor tidak diverifikasi.
 
