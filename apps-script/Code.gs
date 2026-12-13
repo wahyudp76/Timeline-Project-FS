@@ -1,5 +1,5 @@
 /**
- * Dashboard PG2 – backend baca dan edit. Lihat apps-script/README.md sebelum deploy.
+ * Dashboard PG2 – backend baca dan edit TANPA autentikasi. Siapa pun yang dapat mengakses deployment dapat mengirim perubahan. Lihat apps-script/README.md sebelum deploy.
  */
 const PG2_SHEETS = ['Central PG2', 'FM4', 'OP2'];
 const PG2_HEADERS = ['NO','ITEM','DESKRIPSI','PIC','RENCANA MULAI','RENCANA SELESAI','REALISASI MULAI','REALISASI SELESAI','STATUS','PRIORITAS','KETERANGAN','PROGRES AKTUAL (%)','KENDALA','TERAKHIR DIUBAH','DIPERBARUI OLEH','TARGET ASET','ASET SELESAI','JENIS ASET'];
@@ -65,7 +65,7 @@ function readDashboard_() {
         revision:revision_(r,formulas[i]), editable:Object.keys(EDIT_COLUMNS).filter(f => !formulas[i][EDIT_COLUMNS[f]])});
     });
   });
-  return {ok:true,meta:{versiData:1,backend:'pg2-2027-v1',diambil:new Date().toISOString(),editEnabled:validSecret_(PropertiesService.getScriptProperties().getProperty('EDIT_SECRET'))},activities:activities,history:history_(ss)};
+  return {ok:true,meta:{versiData:1,backend:'pg2-2027-v1',diambil:new Date().toISOString(),editEnabled:true,publicEdit:true},activities:activities,history:history_(ss)};
 }
 function numberOrNull_(v) { return typeof v === 'number' && Number.isFinite(v) ? v : null; }
 function dateOnly_(value, zone) {
@@ -94,12 +94,6 @@ function history_(ss) {
 const EDIT_COLUMNS = {jenis_aset:17,progres_aktual:11,status:8,pic:3,r_mulai:4,r_selesai:5,selesai_aset:16,target_aset:15,kendala:12,prioritas:9,keterangan:10};
 function digest_(s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(b => ('0'+(b & 255).toString(16)).slice(-2)).join(''); }
 function revision_(row,formulas) { return digest_(JSON.stringify([row,formulas])); }
-function validSecret_(secret) { return typeof secret === 'string' && secret.length >= 24 && secret.length <= 128; }
-function sameSecret_(a,b) {
-  const x=digest_(String(a)),y=digest_(String(b)); let diff=0;
-  for (let i=0;i<x.length;i++) diff |= x.charCodeAt(i)^y.charCodeAt(i);
-  return diff===0;
-}
 function failure_(code,message) { return {ok:false,err:code,pesan:message}; }
 function doPost(e) {
   let p;
@@ -147,8 +141,7 @@ function cellRequest_(sheetId,rowIndex,columnIndex,value) {
   return {updateCells:{start:{sheetId:sheetId,rowIndex:rowIndex,columnIndex:columnIndex},rows:[{values:[cell]}],fields:'userEnteredValue'}};
 }
 function save_(p) {
-  const props=PropertiesService.getScriptProperties(), secret=props.getProperty('EDIT_SECRET');
-  if (!validSecret_(secret) || typeof p.secret !== 'string' || p.secret.length > 128 || !sameSecret_(secret,p.secret)) return failure_('auth','Kunci edit salah atau belum diatur.');
+  const props=PropertiesService.getScriptProperties();
   if (!PG2_SHEETS.includes(p.bengkel) || !Number.isInteger(p.no) || p.no<1 || !/^[a-f0-9]{64}$/.test(String(p.revision || '')) || !Array.isArray(p.changes) || !p.changes.length || p.changes.length>Object.keys(EDIT_COLUMNS).length || typeof p.pelapor !== 'string' || p.pelapor.length>80) return failure_('input','Permintaan tidak valid.');
   const id=props.getProperty('SPREADSHEET_ID'); if (!id) return failure_('config','Spreadsheet belum dikonfigurasi.');
   const ss=SpreadsheetApp.openById(id), sh=ss.getSheetByName(p.bengkel), hist=ss.getSheetByName('Riwayat Bengkel PG2');
