@@ -8,7 +8,7 @@ const vm = require('node:vm');
 function dashboard() {
   const elements = new Map();
   const document = {querySelector(selector) {
-    if (!elements.has(selector)) elements.set(selector, {innerHTML: '', textContent: ''});
+    if (!elements.has(selector)) elements.set(selector, {innerHTML: '', textContent: '', value: ''});
     return elements.get(selector);
   }};
   const source = fs.readFileSync('pg2-redesign.js', 'utf8').replace(/\ninit\(\);\s*$/, '\n');
@@ -125,4 +125,27 @@ test('edit tanpa kunci hanya aktif jika backend secara eksplisit mendukungnya',(
   assert.equal(run("canEditFromMeta({editEnabled:true})"),false);
   assert.equal(run("canEditFromMeta({editEnabled:false,publicEdit:true})"),false);
   assert.equal(run("canEditFromMeta({editEnabled:true,publicEdit:true})"),true);
+});
+
+
+test('tindak lanjut membedakan hari ini, lewat, belum melapor, dan nol',()=>{
+  const {run}=dashboard();
+  assert.equal(run("followupReasons({status:'Berjalan',r_selesai:'2026-12-13',progres_aktual:0},Date.UTC(2026,11,13)).map(r=>r[0]).join(',')"),'dekat');
+  assert.equal(run("followupReasons({status:'Berjalan',r_selesai:'2026-12-12',progres_aktual:null},Date.UTC(2026,11,13)).map(r=>r[0]).join(',')"),'lewat,laporan');
+  assert.equal(run("followupReasons({status:'Selesai',r_selesai:'2026-12-12'},Date.UTC(2026,11,13)).length"),0);
+  assert.equal(run("qualityFlags({jenis_aset:'Belum dipilih',asset:{target:10,selesai:null}}).includes('asset')"),true);
+});
+
+test('perbandingan memakai kategori dan nama bukan nomor dan tidak menggabungkan kategori berbeda',()=>{
+ const {run}=dashboard();
+ assert.equal(run("comparisonGroups([{item:'UNIT',deskripsi:'Tes',no:1},{item:'unit',deskripsi:' tes ',no:9},{item:'TRAINING',deskripsi:'Tes',no:1}]).length"),2);
+});
+
+test('filter riwayat menggunakan hari Jakarta dan verifikasi nilai menjaga kosong vs nol',()=>{
+ const {run}=dashboard();
+ assert.equal(run("historyDay('2026-12-12T18:00:00Z')"),'2026-12-13');
+ assert.equal(run("historyDay('invalid')"),'');
+ assert.equal(run('valuesMatch(null,0)'),false);
+ assert.equal(run("valuesMatch(null,'')"),true);
+ assert.equal(run('valuesMatch(33.3,33.300000000000004)'),true);
 });

@@ -20,6 +20,21 @@ Penyimpanan mengirim semua perubahan melalui satu POST dan satu batch Google She
 
 Service worker menyimpan app-shell, bukan data spreadsheet. Jika sinkronisasi gagal, data disembunyikan dan edit dinonaktifkan. Perubahan frontend memerlukan peningkatan versi aset di `index.html` dan `sw.js`.
 
+## Fitur operasional dan keterbatasan
+
+- **Perlu dikonfirmasi** mengikuti cakupan bengkel dan dapat disaring menurut bengkel, PIC, dan alasan: target rencana lewat atau dalam 7 hari (termasuk hari ini, WIB), Berjalan tanpa progres, Tertunda, kendala, atau jumlah terisi tanpa jenis aset. Kondisi tersebut adalah petunjuk, bukan bukti kesalahan/keterlambatan. Belum ada indikator lama tidak diperbarui karena API tidak menyediakan waktu pembaruan yang dapat diverifikasi.
+- **Perbandingan aktivitas** selalu menampilkan ketiga bengkel dan mencocokkan nama aktivitas serta kategori setelah trim dan penyamaan huruf besar/kecil. Nama yang sama tidak menjamin pekerjaan identik; data duplikat dalam satu bengkel ditandai untuk diperiksa. Angka dan satuan perlu dikonfirmasi di spreadsheet, tidak ditebak.
+- Editor menjelaskan kolom jumlah/progres yang dikunci rumus dan membacakan ulang nilai yang dikirim setelah backend mengakui simpan. Hasil berbeda dapat berarti data berubah lagi; membaca ulang tidak menjamin nilai tetap. Hasil tidak diketahui: **jangan kirim ulang otomatis**, tutup dialog, sinkronkan, lalu periksa nilai dan riwayat/spreadsheet. Edit langsung di spreadsheet tidak terekam oleh dashboard.
+- Progres manual hanya dapat digunakan untuk kegiatan umum tanpa jumlah dan bila sel progres bukan rumus. Tentukan bersama pemilik spreadsheet cara mengisi kegiatan umum yang selnya masih berupa rumus; jangan menimpa rumus atau menganggap kosong sebagai nol.
+- Filter riwayat berdasarkan cakupan, pencarian aktivitas/nomor dan tanggal WIB bekerja hanya pada maksimal 100 entri terakhir. Identitas pelapor tidak diverifikasi.
+- Waktu baca dan waktu simpan plus baca ulang yang tampil adalah pengukuran **satu operasi** dari browser, termasuk jaringan. Catat beberapa sampel di perangkat dan jaringan lapangan, termasuk kegagalan; itu belum merupakan benchmark atau bukti peningkatan kecepatan. Tidak ada data performa yang dikirim ke server untuk analitik.
+
+## Cadangan dan verifikasi aman
+
+1. Pemilik membuat salinan spreadsheet melalui **File → Make a copy / Buat salinan** secara berkala dan sebelum perubahan besar, menyimpan salinan dengan akses terbatas, tanggal dan nama yang jelas. Periksa tab, rumus, izin, dan pemulihan salinan. Repo/dashboard tidak melakukan backup otomatis.
+2. Untuk menguji penulisan tanpa menyentuh data operasional, buat **proyek dan deployment Apps Script terpisah**, atur `SPREADSHEET_ID` hanya ke spreadsheet salinan, dan gunakan frontend uji terpisah yang menunjuk ke deployment uji. Jangan ubah Script properties deployment produksi untuk tes. Keduanya tetap terbuka untuk edit publik sesuai konfigurasi; batasi masa penggunaan dan hapus deployment uji setelah selesai.
+3. Pada salinan, catat nilai awal dan rumus; uji ubah beberapa kolom, nol dan kosong, konflik dua editor serta kolom rumus. Periksa nilai hasil, metadata dan riwayat, lalu uji pemulihan. Ini membutuhkan otorisasi dan setup pemilik; tes otomatis di repo tidak membuktikan write deployment nyata.
+
 ## Pengujian
 
 `node --test` menjalankan tes unit dengan layanan Sheets simulasi. Tes browser opsional `scripts/audit-browser.cjs` membutuhkan Node, Playwright Core, Chromium, dan server lokal; seluruh panggilan Apps Script dicegat dan menggunakan data sintetis. Contoh:
