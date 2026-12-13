@@ -29,7 +29,7 @@ const API_URL='https://script.google.com/macros/s/AKfycbxMBkPLBiibdo7pNl110XAEan
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[ch]));
-const isReported = v => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 100;
+const isReported = v => (typeof v === 'number' || typeof v === 'string' && v.trim() !== '') && Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 100;
 let activities = [];
 let history = [];
 let dataReady = false, syncBusy = false, saveBusy = false, cbSeq = 0;
@@ -362,7 +362,7 @@ function renderHistory() {
   const entries=history.filter(h=>scope==='Global PG2'||h.shop===scope).slice(0,100);
   $('#historyList').innerHTML=entries.length?entries.map(h=>'<div class="history-row"><div class="history-icon"><svg class="icon"><use href="#i-edit"/></svg></div><div><b>'+esc(h.shop)+' · #'+esc(h.no)+' '+esc(h.desc || activities.find(a=>a.bengkel===h.shop&&a.no===h.no)?.deskripsi || '')+' · '+esc(FIELDS[h.field]?.[0]||h.field)+'</b><p>'+esc(h.before ?? '—')+' → '+esc(h.after ?? '—')+' · Pelapor: '+esc(h.reporter||'Tidak diisi')+'</p></div><time>'+esc(formatTime(h.time))+'</time></div>').join(''):'<div class="history-empty"><div class="history-empty-icon"><svg class="icon"><use href="#i-history"/></svg></div><h4>Belum ada riwayat perubahan</h4><p>Perubahan melalui dashboard bengkel akan muncul di sini.</p></div>';
 }
-function formatTime(v) {const d=new Date(v);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(d):'—';}
+function formatTime(v) {if(v == null || v === '')return '—';const d=new Date(v);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(d):'—';}
 function editValue(a,field) {
   return (field==='selesai_aset'?a.asset?.selesai:field==='target_aset'?a.asset?.target:a[field])??'';
 }
@@ -380,7 +380,7 @@ function editActivity(shop,no) {
     else control='<input id="'+id+'" data-field="'+field+'" class="form-input" type="'+(type==='whole'?'number':type)+'" '+(type==='number'?'min="0" max="100" step="any" inputmode="decimal"':type==='whole'?'min="0" step="1" inputmode="numeric"':type==='text'?'maxlength="100"':'')+'>';
     return '<div class="'+(type==='textarea'?'edit-wide':'')+'"><label class="field-label" for="'+id+'">'+esc(label)+'</label>'+control+'</div>';
   }).join('');
-  $$('#editFields [data-field]').forEach(el=>{const v=String(editValue(editing,el.dataset.field));if(el.tagName==='SELECT'&&v&&!Array.from(el.options).some(o=>o.value===v)){const option=document.createElement('option');option.value=v;option.textContent=v+' (nilai saat ini)';el.append(option);}el.value=v;});
+  $$('#editFields [data-field]').forEach(el=>{const v=String(editValue(editing,el.dataset.field));if(el.tagName==='SELECT'&&v&&!Array.from(el.options).some(o=>o.value===v)){const option=document.createElement('option');option.value=v;option.textContent=v+' (nilai saat ini)';el.append(option);}el.value=v;el.dataset.initialValue=el.value;});
   $('#reporter').value='';$('#editPin').value='';putText('#editError','');$('#editDialog').showModal();$('#editFields [data-field]')?.focus();
 }
 async function saveEdit(event) {
@@ -388,6 +388,8 @@ async function saveEdit(event) {
   if(!editing || !dataReady || syncBusy || saveBusy)return;
   const snapshot={...editing,asset:editing.asset?{...editing.asset}:null}, changes=[];
   for(const el of $$('#editFields [data-field]')){
+    // Jangan mengubah kolom lain yang tidak disentuh, termasuk nilai lama dengan spasi.
+    if(el.value===el.dataset.initialValue)continue;
     const field=el.dataset.field,type=FIELDS[field][1],raw=el.value.trim(),old=editValue(snapshot,field);let next=raw;
     if(type==='number') {if(raw!==''&&!isReported(raw)){putText('#editError',FIELDS[field][0]+': masukkan angka 0–100.');el.focus();return;}next=raw===''?null:Number(raw);}
     if(type==='whole'&&raw!==''&&(!/^\d+$/.test(raw)||!Number.isSafeInteger(Number(raw)))){putText('#editError',FIELDS[field][0]+': masukkan bilangan bulat tidak negatif.');el.focus();return;}

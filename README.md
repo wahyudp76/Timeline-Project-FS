@@ -34,3 +34,15 @@ Frontend statis diperbarui melalui branch dan pull request ke `main`, yang menja
 Service worker menyimpan **app-shell**, bukan snapshot data spreadsheet. API lintas origin tidak di-cache; jika sinkronisasi gagal, data disembunyikan dan edit dinonaktifkan sampai sinkronisasi berhasil. Offline bukan mode kerja dengan data terakhir.
 
 API saat ini memakai JSONP dengan permintaan GET untuk edit; PIN dan nilai dikirim sebagai parameter URL dan dapat muncul pada log layanan/perantara. Gunakan PIN khusus dashboard, bukan kata sandi akun, dan batasi distribusinya. Ini bukan autentikasi pengguna individual. Perbaikan menyeluruh memerlukan perubahan **frontend dan backend aktif** ke mekanisme penulisan terautentikasi yang tidak menaruh rahasia dalam URL; mengubah frontend saja akan memutus kompatibilitas. Jangan simpan PIN, token, atau kredensial di repo.
+
+## Pengujian
+
+`node --test` menjalankan pengujian unit tanpa koneksi dan tanpa dependensi tambahan. Pengujian browser opsional `scripts/audit-browser.cjs` membutuhkan Node.js, `playwright-core`, Chromium, dan server lokal. Contoh dengan Playwright dan Chromium yang sudah tersedia secara lokal:
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1
+# Terminal lain, setelah memasang playwright-core di lingkungan lokal:
+AUDIT_BASE_URL=http://127.0.0.1:8000/ CHROMIUM_PATH=/path/ke/chromium node scripts/audit-browser.cjs
+```
+
+Skrip browser mencegat permintaan Apps Script dengan data sintetis; ia tidak menguji penyimpanan di backend produksi. Cakupannya: navigasi tiga ukuran layar, cakupan, pencarian/filter/paginasi, unduh CSV, edit satu kolom tanpa mengubah kolom lain, penyimpanan sebagian, serta gagal dan pulihnya sinkronisasi. Pengujian tersebut tidak menjamin kesesuaian seluruh data spreadsheet atau kompatibilitas semua perangkat/browser.

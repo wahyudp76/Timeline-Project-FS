@@ -23,6 +23,9 @@ test('progres kosong tidak dianggap nol dan nol tetap laporan', () => {
   assert.equal(run("isReported('')"), false);
   assert.equal(run('isReported(0)'), true);
   assert.equal(run('isReported(101)'), false);
+  assert.equal(run("isReported('   ')"), false);
+  assert.equal(run('isReported(false)'), false);
+  assert.equal(run("isReported(' 0 ')"), true);
   assert.equal(run('avg([{progres_aktual: null}, {progres_aktual: 0}, {progres_aktual: 80}])'), 40);
   assert.equal(run('avg([{progres_aktual: null}])'), null);
 });
@@ -59,4 +62,11 @@ test('versi app-shell konsisten dengan index', () => {
   const css = html.match(/pg2-redesign\.css\?v=\d+/)[0];
   assert.ok(sw.includes(js));
   assert.ok(sw.includes(css));
+});
+
+test('waktu riwayat kosong tidak berubah menjadi tanggal epoch', () => {
+  const {run} = dashboard();
+  assert.equal(run('formatTime(null)'), '—');
+  assert.equal(run("formatTime('')"), '—');
+  assert.notEqual(run("formatTime('2026-12-13T00:00:00Z')"), '—');
 });
