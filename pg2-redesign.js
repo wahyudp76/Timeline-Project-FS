@@ -32,7 +32,7 @@ const esc = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp
 const isReported = v => (typeof v === 'number' || typeof v === 'string' && v.trim() !== '') && Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 100;
 let activities = [];
 let history = [];
-let dataReady = false, syncBusy = false, saveBusy = false, cbSeq = 0;
+let dataReady = false, syncBusy = false, saveBusy = false, cbSeq = 0, editEnabled = false;
 let scope = 'Global PG2';
 let view = 'overview';
 let tablePage = 0;
@@ -67,7 +67,7 @@ function validateResponse(d){
   if(dates.length && Math.max(...dates)-Math.min(...dates)>200*366*86400000) throw new Error('Rentang tanggal rencana melebihi 200 tahun; periksa tanggal di spreadsheet.');
 }
 function lockData(message){
-  dataReady=false;activities=[];history=[];$$('.view').forEach(p=>p.hidden=true);putText('#scopeCount','—');connection(message,false);
+  dataReady=false;editEnabled=false;activities=[];history=[];$$('.view').forEach(p=>p.hidden=true);putText('#scopeCount','—');connection(message,false);
 }
 async function syncData(){
   if(syncBusy||saveBusy)return false;
@@ -75,8 +75,8 @@ async function syncData(){
   syncBusy=true;connection('Sedang memuat data terbaru. Tunggu hingga sinkronisasi selesai.',false);$('#syncButton').disabled=true;$('#syncButton').classList.add('is-syncing');$('#syncButton').setAttribute('aria-busy','true');$('#syncButton').setAttribute('aria-label','Sedang menyinkronkan data');
   try{
     const d=await jsonp({action:'pg2data8'});validateResponse(d);
-    activities=d.activities;history=d.history.map(h=>({shop:h.bengkel,no:h.no,field:h.kolom,before:h.sebelum==null||h.sebelum===''?'—':h.sebelum,after:h.sesudah==null||h.sesudah===''?'—':h.sesudah,reporter:h.pelapor,time:h.waktu}));
-    dataReady=true;const stamp=new Date(d.meta.diambil);connection('Tersinkron '+(isNaN(stamp.getTime())?'waktu tidak tersedia':stamp.toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB')+'. Rencana awal perlu konfirmasi masing-masing bengkel.',true);
+    editEnabled=d.meta.editEnabled !== false;activities=d.activities;history=d.history.map(h=>({shop:h.bengkel,no:h.no,field:h.kolom,before:h.sebelum==null||h.sebelum===''?'—':h.sebelum,after:h.sesudah==null||h.sesudah===''?'—':h.sesudah,reporter:h.pelapor,time:h.waktu}));
+    dataReady=true;const stamp=new Date(d.meta.diambil);connection('Tersinkron '+(isNaN(stamp.getTime())?'waktu tidak tersedia':stamp.toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB')+'. '+(editEnabled?'':'Mode hanya baca; edit sementara tidak tersedia. ')+'Rencana awal perlu konfirmasi masing-masing bengkel.',true);
     render();$$('.view').forEach(p=>p.hidden=p.id!=='view-'+view);return true;
   }catch(e){lockData('Sinkronisasi gagal: '+e.message+' Data tidak ditampilkan dan edit dinonaktifkan. Coba tombol sinkron.');return false}
   finally{syncBusy=false;$('#syncButton').disabled=false;$('#syncButton').classList.remove('is-syncing');$('#syncButton').removeAttribute('aria-busy');$('#syncButton').setAttribute('aria-label','Sinkronkan data');}
@@ -359,8 +359,8 @@ function renderActivities(items) {
 function renderActivityList(items=subset()) {
   const filtered=filterActivities(items), pages=Math.max(1,Math.ceil(filtered.length/PAGE_SIZE)); tablePage=Math.min(tablePage,pages-1);
   const visible=filtered.slice(tablePage*PAGE_SIZE,(tablePage+1)*PAGE_SIZE);
-  $('#activityRows').innerHTML=visible.map(a=>'<tr><td><div class="activity-name"><span class="activity-number">'+a.no+'</span><div><b>'+esc(a.deskripsi)+'</b><small>'+esc(a.item)+' · '+esc(a.jenis_aset)+'</small><small>PIC: '+esc(a.pic||'belum diisi')+'</small>'+(a.kendala?'<small>Kendala: '+esc(a.kendala)+'</small>':'')+'</div></div></td><td><span class="shop-chip '+shopClass(a.bengkel)+'"><i></i>'+esc(a.bengkel)+'</span></td><td><span class="plan-range">'+dateShort(a.r_mulai)+' — '+dateShort(a.r_selesai)+'</span></td><td><span class="status-pill '+statusKind(statusName(a))+'">'+esc(statusName(a))+'</span></td><td><span class="actual-value '+(isReported(a.progres_aktual)?'':'empty')+'">'+esc(actualText(a))+'</span></td><td><button type="button" class="edit-button" data-edit="'+esc(a.bengkel)+'" data-no="'+a.no+'"><svg class="icon"><use href="#i-edit"/></svg> Edit</button></td></tr>').join('')||'<tr><td colspan="6" class="empty-table">Tidak ada aktivitas yang sesuai filter.</td></tr>';
-  $('#activityCards').innerHTML=visible.map(a=>'<article class="activity-card"><div class="activity-card-top"><span class="activity-number">'+a.no+'</span><span class="status-pill '+statusKind(statusName(a))+'">'+esc(statusName(a))+'</span></div><h4>'+esc(a.deskripsi)+'</h4><span class="activity-card-category">'+esc(a.item)+' · '+esc(a.jenis_aset)+' · PIC: '+esc(a.pic||'belum diisi')+'</span>'+(a.kendala?'<p class="activity-card-category">Kendala: '+esc(a.kendala)+'</p>':'')+'<div class="activity-card-info"><span class="shop-chip '+shopClass(a.bengkel)+'"><i></i>'+esc(a.bengkel)+'</span><span class="plan-range">'+dateShort(a.r_mulai)+' — '+dateShort(a.r_selesai)+'</span></div><div class="activity-card-bottom"><span class="actual-value '+(isReported(a.progres_aktual)?'':'empty')+'">Aktual: '+esc(actualText(a))+'</span><button type="button" class="edit-button" data-edit="'+esc(a.bengkel)+'" data-no="'+a.no+'"><svg class="icon"><use href="#i-edit"/></svg> Edit</button></div></article>').join('')||'<div class="empty-table">Tidak ada aktivitas yang sesuai filter.</div>';
+  $('#activityRows').innerHTML=visible.map(a=>'<tr><td><div class="activity-name"><span class="activity-number">'+a.no+'</span><div><b>'+esc(a.deskripsi)+'</b><small>'+esc(a.item)+' · '+esc(a.jenis_aset)+'</small><small>PIC: '+esc(a.pic||'belum diisi')+'</small>'+(a.kendala?'<small>Kendala: '+esc(a.kendala)+'</small>':'')+'</div></div></td><td><span class="shop-chip '+shopClass(a.bengkel)+'"><i></i>'+esc(a.bengkel)+'</span></td><td><span class="plan-range">'+dateShort(a.r_mulai)+' — '+dateShort(a.r_selesai)+'</span></td><td><span class="status-pill '+statusKind(statusName(a))+'">'+esc(statusName(a))+'</span></td><td><span class="actual-value '+(isReported(a.progres_aktual)?'':'empty')+'">'+esc(actualText(a))+'</span></td><td><button type="button" class="edit-button" '+(!editEnabled?'disabled title="Mode hanya baca"':'')+' data-edit="'+esc(a.bengkel)+'" data-no="'+a.no+'"><svg class="icon"><use href="#i-edit"/></svg> Edit</button></td></tr>').join('')||'<tr><td colspan="6" class="empty-table">Tidak ada aktivitas yang sesuai filter.</td></tr>';
+  $('#activityCards').innerHTML=visible.map(a=>'<article class="activity-card"><div class="activity-card-top"><span class="activity-number">'+a.no+'</span><span class="status-pill '+statusKind(statusName(a))+'">'+esc(statusName(a))+'</span></div><h4>'+esc(a.deskripsi)+'</h4><span class="activity-card-category">'+esc(a.item)+' · '+esc(a.jenis_aset)+' · PIC: '+esc(a.pic||'belum diisi')+'</span>'+(a.kendala?'<p class="activity-card-category">Kendala: '+esc(a.kendala)+'</p>':'')+'<div class="activity-card-info"><span class="shop-chip '+shopClass(a.bengkel)+'"><i></i>'+esc(a.bengkel)+'</span><span class="plan-range">'+dateShort(a.r_mulai)+' — '+dateShort(a.r_selesai)+'</span></div><div class="activity-card-bottom"><span class="actual-value '+(isReported(a.progres_aktual)?'':'empty')+'">Aktual: '+esc(actualText(a))+'</span><button type="button" class="edit-button" '+(!editEnabled?'disabled title="Mode hanya baca"':'')+' data-edit="'+esc(a.bengkel)+'" data-no="'+a.no+'"><svg class="icon"><use href="#i-edit"/></svg> Edit</button></div></article>').join('')||'<div class="empty-table">Tidak ada aktivitas yang sesuai filter.</div>';
   putText('#tableCaption',filtered.length ? 'Menampilkan '+(tablePage*PAGE_SIZE+1)+'–'+Math.min((tablePage+1)*PAGE_SIZE,filtered.length)+' dari '+filtered.length+' aktivitas' : '0 aktivitas ditemukan');
   putText('#pageIndicator',(tablePage+1)+' / '+pages);
   $('#prevPage').disabled=tablePage<=0;$('#nextPage').disabled=tablePage>=pages-1;
@@ -384,6 +384,7 @@ function editValue(a,field) {
 }
 function editActivity(shop,no) {
   if(!dataReady || syncBusy || saveBusy) return;
+  if(!editEnabled){toast('Mode hanya baca: edit sementara tidak tersedia.');return;}
   editing=activities.find(a=>a.bengkel===shop && a.no===no);
   if (!editing) return;
   putText('#editTitle',editing.deskripsi);putText('#editSubtitle',editing.bengkel+' · #'+editing.no+' · '+editing.item);
