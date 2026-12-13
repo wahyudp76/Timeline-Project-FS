@@ -107,7 +107,7 @@ function doPost(e) {
     if (previous) return output_(JSON.parse(previous),'');
     let result;
     try { result=save_(p); }
-    catch (err) { console.error('Penyimpanan gagal.'); result=failure_('unknown','Hasil simpan belum diketahui. Sinkronkan dan periksa sebelum mencoba lagi.'); }
+    catch (err) { console.error('Penyimpanan gagal (rincian hanya di log Apps Script): ' + String(err && err.stack || err)); result=failure_('unknown','Hasil simpan belum diketahui. Sinkronkan dan periksa sebelum mencoba lagi.'); }
     cache.put(key,JSON.stringify(result),300);
     return output_(result,'');
   } finally { lock.releaseLock(); }
@@ -182,7 +182,13 @@ function save_(p) {
   requests.push(cellRequest_(sh.getSheetId(),idx,13,{numberValue:dateSerial_(today)}));
   requests.push(cellRequest_(sh.getSheetId(),idx,14,{stringValue:p.pelapor||'Tidak diketahui'}));
   requests.push({appendCells:{sheetId:hist.getSheetId(),rows:audit,fields:'userEnteredValue'}});
+  // Kesalahan konfigurasi ini terdeteksi sebelum batch dikirim sehingga tidak ada penulisan.
+  if (typeof Sheets === 'undefined' || !Sheets.Spreadsheets || typeof Sheets.Spreadsheets.batchUpdate !== 'function') {
+    console.error('Google Sheets advanced service tidak tersedia; batch belum dikirim.');
+    return failure_('config','Google Sheets API belum tersedia di Apps Script. Tambahkan layanan Google Sheets API (identifier Sheets), beri otorisasi dan deploy versi baru. Belum ada perubahan yang dikirim.');
+  }
   // Satu batchUpdate Sheets API: semua sel dan riwayat diterapkan bersama atau ditolak.
+  // Exception selama panggilan tetap dianggap tidak pasti: jangan mengirim ulang otomatis.
   Sheets.Spreadsheets.batchUpdate({requests:requests},id);
   return {ok:true};
 }

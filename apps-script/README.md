@@ -27,3 +27,9 @@ Tes otomatis di repo menggunakan layanan tiruan; belum memverifikasi deployment 
 ## Memperbarui deployment yang sudah ada
 
 Salin ulang seluruh `Code.gs`, simpan, lalu pilih **Deploy → Manage deployments → Edit** (ikon pensil), pilih **New version**, kemudian **Deploy**. Pertahankan deployment yang sama agar URL `/exec` tidak berubah. Mengganti Script properties saja tidak mengubah kode deployment. Dashboard versi baru akan tetap baca saja sampai backend yang diperbarui secara eksplisit melaporkan `publicEdit: true`. Setelah deploy, beri tahu pengelola agar respons dan integrasi dapat diperiksa. Jangan melakukan uji perubahan terhadap data operasional yang tidak ingin diubah.
+
+## Jika muncul “Hasil simpan belum diketahui”
+
+Pesan ini dapat berarti terjadi exception saat pemrosesan atau panggilan batch; ia bukan bukti bahwa simpan pasti berhasil atau gagal. Jangan kirim ulang otomatis. Sinkronkan dan periksa sel yang diedit serta tab riwayat. Nama spreadsheet tujuan harus dipastikan melalui Script properties, bukan hanya kemiripan data.
+
+Kode terbaru mencatat rincian exception pada **Apps Script → Executions / Eksekusi**, bukan dalam respons publik. Buka eksekusi `doPost` yang waktunya sesuai dan periksa log “Penyimpanan gagal”. Jangan membagikan ID spreadsheet, email, atau data sensitif yang mungkin tercantum di log. Jika layanan `Sheets` belum ditambahkan, backend mendeteksinya sebelum mengirim batch dan menampilkan petunjuk. Pastikan Google Sheets API ditambahkan pada Services dengan identifier `Sheets`, telah diotorisasi, dan deployment memakai versi terbaru. Jika memakai proyek Cloud standar, pastikan API diaktifkan juga di proyek tersebut. Penyebab lain masih mungkin dan perlu diperiksa dari log; pembacaan dashboard yang berhasil tidak membuktikan bahwa layanan penulisan sudah siap.
