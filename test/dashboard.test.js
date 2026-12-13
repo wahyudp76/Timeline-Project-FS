@@ -109,13 +109,20 @@ test('backend baca saja tidak membuka editor', () => {
   assert.match(elements.get('#toast').textContent,/hanya baca/i);
 });
 
-test('kunci edit ada di body POST, bukan URL, dan hanya dikirim sekali', async () => {
+test('perubahan dikirim sekali tanpa kunci', async () => {
   const win={}, calls=[];
   const doc={createElement(){return {remove(){}}},head:{appendChild(){}}};
   const source=fs.readFileSync('pg2-redesign.js','utf8').replace(/const API_URL='[^']*';/,"const API_URL='https://script.google.com/example/exec';").replace(/\ninit\(\);\s*$/, '\n');
   const ctx=vm.createContext({document:doc,window:win,URLSearchParams,Date,Math,Intl,setTimeout,clearTimeout,AbortController,Uint8Array,crypto:{getRandomValues:a=>a.fill(42)},fetch:async(url,opts)=>{calls.push({url,opts});return {};}});
   vm.runInContext(source,ctx);
   vm.runInContext("jsonp=async (p)=>({ok:true,received:p})",ctx);
-  const result=await vm.runInContext("postEdit({secret:'test-secret',changes:[]})",ctx);
-  assert.equal(result.ok,true);assert.equal(calls.length,1);assert.equal(calls[0].opts.method,'POST');assert.doesNotMatch(calls[0].url,/test-secret/);assert.equal(JSON.parse(calls[0].opts.body).secret,'test-secret');
+  const result=await vm.runInContext("postEdit({changes:[]})",ctx);
+  assert.equal(result.ok,true);assert.equal(calls.length,1);assert.equal(calls[0].opts.method,'POST');assert.equal(Object.hasOwn(JSON.parse(calls[0].opts.body),'secret'),false);
+});
+
+test('edit tanpa kunci hanya aktif jika backend secara eksplisit mendukungnya',()=>{
+  const {run}=dashboard();
+  assert.equal(run("canEditFromMeta({editEnabled:true})"),false);
+  assert.equal(run("canEditFromMeta({editEnabled:false,publicEdit:true})"),false);
+  assert.equal(run("canEditFromMeta({editEnabled:true,publicEdit:true})"),true);
 });

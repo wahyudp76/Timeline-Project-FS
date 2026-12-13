@@ -16,7 +16,7 @@ Dashboard untuk Central PG2, FM4 dan OP2, disajikan melalui [GitHub Pages](https
 
 Backend baru membaca kolom yang digunakan dari tiga tab bengkel serta sampai 100 baris terakhir tab `Riwayat Bengkel PG2`, tanpa cache data server. Progres dari rumus tidak dianggap laporan jika jumlah selesai kosong. Nomor duplikat atau header yang berubah menyebabkan pembacaan gagal agar data tidak ditampilkan secara keliru. Riwayat hanya mencakup perubahan yang dicatat backend, bukan edit langsung di spreadsheet; nama pelapor tidak diverifikasi.
 
-Penyimpanan mengirim semua perubahan melalui satu POST dan satu batch Google Sheets API bersama riwayat. Backend menolak sel yang berisi rumus, memvalidasi nilai dan membandingkan revisi baris. Kunci edit ada di body POST, bukan URL. Hasil yang tidak diketahui harus diperiksa lewat sinkronisasi, bukan dikirim ulang otomatis. Lihat batasan konflik dan keamanan di panduan backend; penguncian tidak menghentikan edit langsung melalui spreadsheet.
+Penyimpanan mengirim semua perubahan melalui satu POST dan satu batch Google Sheets API bersama riwayat. Backend menolak sel yang berisi rumus, memvalidasi nilai dan membandingkan revisi baris. **Edit tidak memakai autentikasi**: siapa pun yang dapat mengakses endpoint dapat menulis perubahan ke spreadsheet. Hasil yang tidak diketahui harus diperiksa lewat sinkronisasi, bukan dikirim ulang otomatis. Lihat batasan konflik dan keamanan di panduan backend; penguncian tidak menghentikan edit langsung melalui spreadsheet.
 
 Service worker menyimpan app-shell, bukan data spreadsheet. Jika sinkronisasi gagal, data disembunyikan dan edit dinonaktifkan. Perubahan frontend memerlukan peningkatan versi aset di `index.html` dan `sw.js`.
 

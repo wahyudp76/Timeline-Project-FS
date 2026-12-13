@@ -21,7 +21,7 @@ const assert=require('node:assert/strict');
       if(status==='ok'){const a=activities.find(x=>x.bengkel===body.bengkel);for(const c of body.changes){if(c.field==='selesai_aset')a.asset.selesai=c.value;else a[c.field]=c.value;}}
       return route.fulfill({status:200,body:''});
     }
-    const cb=u.searchParams.get('callback');const data=u.searchParams.get('action')==='result'?(status==='ok'?{ok:true}:{ok:false,err:'konflik',pesan:'Data berubah'}):{ok:true,meta:{versiData:1,backend:'pg2-2027-v1',editEnabled:allowEdit,diambil:new Date().toISOString()},activities,history:[]};
+    const cb=u.searchParams.get('callback');const data=u.searchParams.get('action')==='result'?(status==='ok'?{ok:true}:{ok:false,err:'konflik',pesan:'Data berubah'}):{ok:true,meta:{versiData:1,backend:'pg2-2027-v1',editEnabled:allowEdit,publicEdit:allowEdit,diambil:new Date().toISOString()},activities,history:[]};
     return route.fulfill({contentType:'application/javascript',body:`${cb}(${JSON.stringify(data)});`});
    });
    await page.route('https://fonts.googleapis.com/**',r=>r.abort());
@@ -30,8 +30,8 @@ const assert=require('node:assert/strict');
    allowEdit=true;await page.locator('#syncButton').click();await page.waitForSelector('#syncDialog[open]');await page.locator('#syncDialogClose').click();await page.waitForFunction(()=>!document.querySelector('.edit-button').disabled);
    for(const view of ['timeline','activities','insights','history','overview']){await page.locator(`[data-view="${view}"]:visible`).first().click();await page.waitForSelector(`#view-${view}:not([hidden])`);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth),true);}
    await page.locator('[data-view="activities"]:visible').first().click();await page.locator('.edit-button:visible').first().click();
-   await page.locator('#edit-pic').fill('Tim baru');await page.locator('#edit-status').selectOption('Tertunda');await page.locator('#editPin').fill('contoh-kunci-simulasi-yang-panjang');await page.locator('#editForm button[type=submit]').click();
-   await page.waitForSelector('#editDialog',{state:'hidden'});assert.equal(writes.length,1);assert.equal(writes[0].body.changes.length,2);assert.ok(!writes[0].url.includes('contoh-kunci'));
+   await page.locator('#edit-pic').fill('Tim baru');await page.locator('#edit-status').selectOption('Tertunda');await page.locator('#editForm button[type=submit]').click();
+   await page.waitForSelector('#editDialog',{state:'hidden'});assert.equal(writes.length,1);assert.equal(writes[0].body.changes.length,2);assert.equal(Object.hasOwn(writes[0].body,'secret'),false);
    assert.deepEqual(errors,[]);console.log(size.width,'UI dan POST simulasi OK');await context.close();
   }
  } finally {await browser.close();}
