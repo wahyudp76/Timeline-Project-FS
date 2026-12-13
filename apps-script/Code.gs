@@ -1,4 +1,10 @@
 /**
+ * PERINGATAN: ARSIP LEGACY, BUKAN BACKEND DASHBOARD PG2 V8.
+ * Jangan salin atau deploy file ini ke proyek Apps Script aktif: kontraknya
+ * berbeda dengan pg2-redesign.js dan dapat merusak fungsi dashboard.
+ * Dapatkan dan bandingkan kode backend aktif sebelum melakukan perubahan.
+ */
+/**
  * ============================================================================
  *  DASHBOARD TIMELINE PERSIAPAN IRIGASI 2027 — GOOGLE APPS SCRIPT
  *  Untuk spreadsheet: "TIMELINE PROJECT IRRIGATION 2027"
