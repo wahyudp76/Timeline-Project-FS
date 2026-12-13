@@ -50,9 +50,13 @@ const PAGES = {
 function jsonp(params,timeout=65000) {
   return new Promise((resolve,reject)=>{
     const name='__pg2live'+(++cbSeq), tag=document.createElement('script'), q=new URLSearchParams({...params,callback:name});
-    let finished=false;const timer=setTimeout(()=>finish(null),timeout);
-    function finish(v){if(finished)return;finished=true;clearTimeout(timer);tag.remove();delete window[name];v?resolve(v):reject(new Error('Koneksi gagal atau waktu habis.'));}
-    window[name]=finish;tag.onerror=()=>finish(null);tag.src=API_URL+'?'+q.toString();document.head.appendChild(tag);
+    // Bypass cache browser hanya untuk pembacaan. Jangan otomatis mengulang penulisan.
+    if(params.action==='pg2data8')q.set('_',Date.now()+'-'+Math.random().toString(36).slice(2));
+    let finished=false;const timer=setTimeout(()=>finish(null,'Waktu menunggu layanan habis. Periksa koneksi, lalu coba sinkron lagi.'),timeout);
+    function finish(v,error){if(finished)return;finished=true;clearTimeout(timer);tag.remove();delete window[name];v?resolve(v):reject(new Error(error||'Respons layanan kosong.'));}
+    window[name]=v=>finish(v);tag.onerror=()=>finish(null,'Layanan tidak dapat dimuat. Periksa koneksi atau pemblokiran browser/ekstensi.');
+    tag.onload=()=>{if(!finished)finish(null,'Layanan dimuat tanpa respons data yang diharapkan.');};
+    tag.referrerPolicy='no-referrer';tag.src=API_URL+'?'+q.toString();document.head.appendChild(tag);
   });
 }
 function connection(text,ok) {putText('#connectionMessage',text);$('#connectionPill').innerHTML='<i></i> '+(ok?'Tersinkron':'Perlu sinkron');}
@@ -68,7 +72,7 @@ function lockData(message){
 async function syncData(){
   if(syncBusy||saveBusy)return false;
   if($('#editDialog').open){toast('Tutup dialog edit sebelum sinkronisasi.');return false;}
-  syncBusy=true;$('#syncButton').disabled=true;$('#syncButton').classList.add('is-syncing');$('#syncButton').setAttribute('aria-busy','true');$('#syncButton').setAttribute('aria-label','Sedang menyinkronkan data');
+  syncBusy=true;connection('Sedang memuat data terbaru. Tunggu hingga sinkronisasi selesai.',false);$('#syncButton').disabled=true;$('#syncButton').classList.add('is-syncing');$('#syncButton').setAttribute('aria-busy','true');$('#syncButton').setAttribute('aria-label','Sedang menyinkronkan data');
   try{
     const d=await jsonp({action:'pg2data8'});validateResponse(d);
     activities=d.activities;history=d.history.map(h=>({shop:h.bengkel,no:h.no,field:h.kolom,before:h.sebelum==null||h.sebelum===''?'—':h.sebelum,after:h.sesudah==null||h.sesudah===''?'—':h.sesudah,reporter:h.pelapor,time:h.waktu}));
@@ -136,9 +140,21 @@ function renderOverview(items) {
   const needs = [
     ['Status belum dilaporkan', items.filter(a => !a.status).length, 'Belum ada status dari bengkel', 'i-info'],
     ['PIC belum tercantum', items.filter(a => !a.pic).length, 'Penanggung jawab belum diisi', 'i-list'],
-    ['Progres aktual belum diisi', items.length - reported, 'Tidak dianggap 0% secara otomatis', 'i-chart']
+    ['Progres aktual belum diisi', items.length - reported, 'Tidak dianggap 0% secara otomatis', 'i-chart'],
+    ['Tanggal rencana perlu diperiksa', items.filter(a=>qualityFlags(a).includes('plan')).length, 'Tanggal kosong, tidak valid, atau terbalik', 'i-info'],
+    ['Data aset perlu diperiksa', items.filter(a=>qualityFlags(a).includes('asset')).length, 'Peringatan backend atau realisasi melebihi target', 'i-info'],
+    ['Status dan progres perlu diperiksa', items.filter(a=>qualityFlags(a).includes('status')).length, 'Selesai dengan progres dilaporkan di bawah 100%', 'i-info']
   ];
   $('#needsSummary').innerHTML = needs.map(([label,n,desc,icon]) => '<div class="attention-item"><div class="attention-glyph"><svg class="icon"><use href="#'+icon+'"/></svg></div><div class="attention-text"><b>'+esc(label)+'</b><small>'+esc(desc)+'</small></div><strong class="attention-count">'+n+'</strong></div>').join('');
+}
+
+// Indikasi untuk ditinjau, bukan keputusan otomatis atau pengganti pemeriksaan spreadsheet.
+function qualityFlags(a){
+  const flags=[], start=isoDate(a.r_mulai), end=isoDate(a.r_selesai), asset=a.asset;
+  if(start===null||end===null||start>end)flags.push('plan');
+  if(asset && (asset.warning || (typeof asset.target==='number' && typeof asset.selesai==='number' && Number.isFinite(asset.target) && Number.isFinite(asset.selesai) && asset.selesai>asset.target)))flags.push('asset');
+  if(a.status==='Selesai' && isReported(a.progres_aktual) && Number(a.progres_aktual)<100)flags.push('status');
+  return flags;
 }
 
 function jakartaToday() {
@@ -323,8 +339,8 @@ function renderGantt(items) {
   $('#gantt').innerHTML='<div class="gantt-scroll"><div class="gantt-inner weekly-inner" style="min-width:'+innerWidth+'px">'+header+(rows||'<div class="gantt-empty">Tidak ada aktivitas untuk kategori ini.</div>')+'</div></div><div class="timeline-foot"><span class="legend-item"><i class="plan-key"></i> Rencana</span><span class="legend-item"><i class="real-key"></i> Progres aktual (proporsi dari batang rencana)</span><span class="legend-item"><i class="today-key"></i>Hari ini (jika dalam rentang)</span>'+SHOPS.filter(s=>scope==='Global PG2'||s===scope).map(s=>'<span class="legend-item"><i class="legend-dot" style="background:'+SHOP_META[s].color+'"></i>'+esc(s)+'</span>').join('')+'</div><p class="stack-note">W1: 1–7, W2: 8–14, W3: 15–21, W4: 22–28, W5: 29–akhir bulan. Warna tegas menunjukkan persentase progres terbaru dibandingkan panjang rencana, bukan tanggal realisasi.</p>';
 }
 function filterActivities(items) {
-  const q=$('#activitySearch').value.trim().toLocaleLowerCase('id-ID'), c=$('#categoryFilter').value, st=$('#statusFilter').value, at=$('#assetFilter').value;
-  return items.filter(a=>(!c||(a.item||'Tanpa kategori')===c)&&(!st||statusName(a)===st)&&(!at||a.jenis_aset===at)&&(!q||[String(a.no),a.deskripsi,a.item,a.bengkel,a.pic,a.kendala].join(' ').toLocaleLowerCase('id-ID').includes(q)));
+  const q=$('#activitySearch').value.trim().toLocaleLowerCase('id-ID'), c=$('#categoryFilter').value, st=$('#statusFilter').value, at=$('#assetFilter').value, quality=$('#qualityFilter').value;
+  return items.filter(a=>(!c||(a.item||'Tanpa kategori')===c)&&(!st||statusName(a)===st)&&(!at||a.jenis_aset===at)&&(!quality||(quality==='any'?qualityFlags(a).length>0:qualityFlags(a).includes(quality)))&&(!q||[String(a.no),a.deskripsi,a.item,a.bengkel,a.pic,a.kendala].join(' ').toLocaleLowerCase('id-ID').includes(q)));
 }
 function actualText(a) {
  if(!a.asset)return isReported(a.progres_aktual)?percent(a.progres_aktual):'Belum dilaporkan';
@@ -461,6 +477,7 @@ function wireEvents() {
   $('#categoryFilter').addEventListener('change',()=>{tablePage=0;renderActivityList()});
   $('#assetFilter').addEventListener('change',()=>{tablePage=0;renderActivityList()});
   $('#statusFilter').addEventListener('change',()=>{tablePage=0;renderActivityList()});
+  $('#qualityFilter').addEventListener('change',()=>{tablePage=0;renderActivityList()});
   $('#timelineCategory').addEventListener('change',()=>renderGantt(subset()));
   $('#prevPage').addEventListener('click',()=>{if (tablePage>0){tablePage--;renderActivityList();}});
   $('#nextPage').addEventListener('click',()=>{tablePage++;renderActivityList()});

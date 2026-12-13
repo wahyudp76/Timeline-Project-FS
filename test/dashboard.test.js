@@ -70,3 +70,34 @@ test('waktu riwayat kosong tidak berubah menjadi tanggal epoch', () => {
   assert.equal(run("formatTime('')"), '—');
   assert.notEqual(run("formatTime('2026-12-13T00:00:00Z')"), '—');
 });
+
+test('indikator kualitas hanya menandai kondisi yang dapat diperiksa', () => {
+  const {run} = dashboard();
+  assert.equal(run("qualityFlags({r_mulai:'2027-02-01',r_selesai:'2027-01-01'}).includes('plan')"), true);
+  assert.equal(run("qualityFlags({r_mulai:'2027-02-01',r_selesai:null}).includes('plan')"), true);
+  assert.equal(run("qualityFlags({r_mulai:'2027-01-01',r_selesai:'2027-02-01'}).includes('plan')"), false);
+  assert.equal(run("qualityFlags({asset:{target:10,selesai:11}}).includes('asset')"), true);
+  assert.equal(run("qualityFlags({asset:{target:10,selesai:0}}).includes('asset')"), false);
+  assert.equal(run("qualityFlags({status:'Selesai',progres_aktual:50}).includes('status')"), true);
+  assert.equal(run("qualityFlags({status:'Selesai',progres_aktual:null}).includes('status')"), false);
+  assert.equal(run("qualityFlags({status:'Selesai',progres_aktual:100}).includes('status')"), false);
+});
+
+test('JSONP membedakan kesalahan, membersihkan callback dan tidak mengulang tulis', async () => {
+  let tag; const win={};
+  const doc={createElement(){return {remove(){this.removed=true;}}},head:{appendChild(t){tag=t;}}};
+  const source=fs.readFileSync('pg2-redesign.js','utf8').replace(/\ninit\(\);\s*$/, '\n');
+  const ctx=vm.createContext({document:doc,window:win,URLSearchParams,Date,Math,Intl,setTimeout,clearTimeout});
+  vm.runInContext(source,ctx);
+  let pending=vm.runInContext("jsonp({action:'pg2data8'},100)",ctx);
+  const first=new URL(tag.src); assert.ok(first.searchParams.has('_'));
+  const callback=first.searchParams.get('callback');win[callback]({ok:true});
+  assert.equal((await pending).ok,true);assert.equal(win[callback],undefined);assert.equal(tag.removed,true);
+  pending=vm.runInContext("jsonp({action:'pg2data8'},100)",ctx);tag.onerror();
+  await assert.rejects(pending,/tidak dapat dimuat/);assert.equal(tag.removed,true);
+  pending=vm.runInContext("jsonp({action:'pg2data8'},100)",ctx);tag.onload();
+  await assert.rejects(pending,/tanpa respons/);
+  pending=vm.runInContext("jsonp({action:'pg2save8'},5)",ctx);
+  assert.equal(new URL(tag.src).searchParams.has('_'),false);
+  await assert.rejects(pending,/Waktu menunggu/);assert.equal(tag.removed,true);
+});
