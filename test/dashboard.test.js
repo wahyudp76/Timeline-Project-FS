@@ -48,11 +48,11 @@ test('riwayat menampilkan hingga 100 entri sesuai cakupan', () => {
   assert.equal((elements.get('#historyList').innerHTML.match(/class="history-row"/g) || []).length, 60);
 });
 
-test('validasi backend v8 dan duplikasi bengkel/nomor', () => {
+test('validasi kontrak backend dan duplikasi bengkel/nomor', () => {
   const {run} = dashboard();
-  assert.doesNotThrow(() => run(`validateResponse({ok:true,meta:{versiData:8},activities:[{bengkel:'FM4',no:1,deskripsi:'A'}],history:[]})`));
+  assert.doesNotThrow(() => run(`validateResponse({ok:true,meta:{versiData:1,backend:'pg2-2027-v1'},activities:[{bengkel:'FM4',no:1,deskripsi:'A'}],history:[]})`));
   assert.throws(() => run(`validateResponse({ok:true,meta:{versiData:7},activities:[],history:[]})`));
-  assert.throws(() => run(`validateResponse({ok:true,meta:{versiData:8},activities:[{bengkel:'FM4',no:1,deskripsi:'A'},{bengkel:'FM4',no:1,deskripsi:'B'}],history:[]})`));
+  assert.throws(() => run(`validateResponse({ok:true,meta:{versiData:1,backend:'pg2-2027-v1'},activities:[{bengkel:'FM4',no:1,deskripsi:'A'},{bengkel:'FM4',no:1,deskripsi:'B'}],history:[]})`));
 });
 
 test('versi app-shell konsisten dengan index', () => {
@@ -86,18 +86,18 @@ test('indikator kualitas hanya menandai kondisi yang dapat diperiksa', () => {
 test('JSONP membedakan kesalahan, membersihkan callback dan tidak mengulang tulis', async () => {
   let tag; const win={};
   const doc={createElement(){return {remove(){this.removed=true;}}},head:{appendChild(t){tag=t;}}};
-  const source=fs.readFileSync('pg2-redesign.js','utf8').replace(/\ninit\(\);\s*$/, '\n');
+  const source=fs.readFileSync('pg2-redesign.js','utf8').replace("const API_URL='';","const API_URL='https://script.google.com/example/exec';").replace(/\ninit\(\);\s*$/, '\n');
   const ctx=vm.createContext({document:doc,window:win,URLSearchParams,Date,Math,Intl,setTimeout,clearTimeout});
   vm.runInContext(source,ctx);
-  let pending=vm.runInContext("jsonp({action:'pg2data8'},100)",ctx);
+  let pending=vm.runInContext("jsonp({action:'dashboard'},100)",ctx);
   const first=new URL(tag.src); assert.ok(first.searchParams.has('_'));
   const callback=first.searchParams.get('callback');win[callback]({ok:true});
   assert.equal((await pending).ok,true);assert.equal(win[callback],undefined);assert.equal(tag.removed,true);
-  pending=vm.runInContext("jsonp({action:'pg2data8'},100)",ctx);tag.onerror();
+  pending=vm.runInContext("jsonp({action:'dashboard'},100)",ctx);tag.onerror();
   await assert.rejects(pending,/tidak dapat dimuat/);assert.equal(tag.removed,true);
-  pending=vm.runInContext("jsonp({action:'pg2data8'},100)",ctx);tag.onload();
+  pending=vm.runInContext("jsonp({action:'dashboard'},100)",ctx);tag.onload();
   await assert.rejects(pending,/tanpa respons/);
-  pending=vm.runInContext("jsonp({action:'pg2save8'},5)",ctx);
+  pending=vm.runInContext("jsonp({action:'result'},5)",ctx);
   assert.equal(new URL(tag.src).searchParams.has('_'),false);
   await assert.rejects(pending,/Waktu menunggu/);assert.equal(tag.removed,true);
 });
@@ -107,4 +107,15 @@ test('backend baca saja tidak membuka editor', () => {
   run("dataReady=true; editEnabled=false; activities=[{bengkel:'FM4',no:1}]; editActivity('FM4',1)");
   assert.equal(run('editing'),null);
   assert.match(elements.get('#toast').textContent,/hanya baca/i);
+});
+
+test('kunci edit ada di body POST, bukan URL, dan hanya dikirim sekali', async () => {
+  const win={}, calls=[];
+  const doc={createElement(){return {remove(){}}},head:{appendChild(){}}};
+  const source=fs.readFileSync('pg2-redesign.js','utf8').replace("const API_URL='';","const API_URL='https://script.google.com/example/exec';").replace(/\ninit\(\);\s*$/, '\n');
+  const ctx=vm.createContext({document:doc,window:win,URLSearchParams,Date,Math,Intl,setTimeout,clearTimeout,AbortController,Uint8Array,crypto:{getRandomValues:a=>a.fill(42)},fetch:async(url,opts)=>{calls.push({url,opts});return {};}});
+  vm.runInContext(source,ctx);
+  vm.runInContext("jsonp=async (p)=>({ok:true,received:p})",ctx);
+  const result=await vm.runInContext("postEdit({secret:'test-secret',changes:[]})",ctx);
+  assert.equal(result.ok,true);assert.equal(calls.length,1);assert.equal(calls[0].opts.method,'POST');assert.doesNotMatch(calls[0].url,/test-secret/);assert.equal(JSON.parse(calls[0].opts.body).secret,'test-secret');
 });

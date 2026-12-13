@@ -1,6 +1,6 @@
 /* Service worker minimal untuk dashboard Irigasi 2027 (app-shell offline). */
-const CACHE = "irigasi2027-v38";
-const ASSETS = ["./", "./index.html", "./pg2-redesign.js?v=38", "./pg2-redesign.css?v=27", "./manifest.webmanifest",
+const CACHE = "irigasi2027-v39";
+const ASSETS = ["./", "./index.html", "./pg2-redesign.js?v=39", "./pg2-redesign.css?v=27", "./manifest.webmanifest",
                 "./icon-16.png", "./icon-32.png", "./icon-180.png",
                 "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
 self.addEventListener("install", function (e) {
