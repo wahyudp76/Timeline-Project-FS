@@ -25,8 +25,8 @@ const COLORS = [
   ['Berjalan', '#46b7a6'], ['Selesai', '#88bd7c'],
   ['Tertunda', '#dba07e'], ['Status lain', '#aaabc2']
 ];
-// Isi URL /exec deployment baru setelah dibuat; kosong berarti belum tersambung.
-const API_URL='';
+// Web app Apps Script; spreadsheet dikonfigurasi lewat Script properties.
+const API_URL='https://script.google.com/macros/s/AKfycbxU87vX24bJ68vYzqLs8LOhFGYFVovM2M7ZH4Ptee5s4iuCJOCix5q0BJEHbw_PVPS5hQ/exec';
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[ch]));

@@ -86,7 +86,7 @@ test('indikator kualitas hanya menandai kondisi yang dapat diperiksa', () => {
 test('JSONP membedakan kesalahan, membersihkan callback dan tidak mengulang tulis', async () => {
   let tag; const win={};
   const doc={createElement(){return {remove(){this.removed=true;}}},head:{appendChild(t){tag=t;}}};
-  const source=fs.readFileSync('pg2-redesign.js','utf8').replace("const API_URL='';","const API_URL='https://script.google.com/example/exec';").replace(/\ninit\(\);\s*$/, '\n');
+  const source=fs.readFileSync('pg2-redesign.js','utf8').replace(/const API_URL='[^']*';/,"const API_URL='https://script.google.com/example/exec';").replace(/\ninit\(\);\s*$/, '\n');
   const ctx=vm.createContext({document:doc,window:win,URLSearchParams,Date,Math,Intl,setTimeout,clearTimeout});
   vm.runInContext(source,ctx);
   let pending=vm.runInContext("jsonp({action:'dashboard'},100)",ctx);
@@ -112,7 +112,7 @@ test('backend baca saja tidak membuka editor', () => {
 test('kunci edit ada di body POST, bukan URL, dan hanya dikirim sekali', async () => {
   const win={}, calls=[];
   const doc={createElement(){return {remove(){}}},head:{appendChild(){}}};
-  const source=fs.readFileSync('pg2-redesign.js','utf8').replace("const API_URL='';","const API_URL='https://script.google.com/example/exec';").replace(/\ninit\(\);\s*$/, '\n');
+  const source=fs.readFileSync('pg2-redesign.js','utf8').replace(/const API_URL='[^']*';/,"const API_URL='https://script.google.com/example/exec';").replace(/\ninit\(\);\s*$/, '\n');
   const ctx=vm.createContext({document:doc,window:win,URLSearchParams,Date,Math,Intl,setTimeout,clearTimeout,AbortController,Uint8Array,crypto:{getRandomValues:a=>a.fill(42)},fetch:async(url,opts)=>{calls.push({url,opts});return {};}});
   vm.runInContext(source,ctx);
   vm.runInContext("jsonp=async (p)=>({ok:true,received:p})",ctx);
