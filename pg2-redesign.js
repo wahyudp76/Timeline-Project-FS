@@ -96,7 +96,7 @@ function dateLong(s) { return isoDate(s) === null ? '—' : new Intl.DateTimeFor
 function shopClass(shop) { return SHOP_META[shop]?.className || 'central'; }
 function statusName(a) { return a.status || 'Belum dilaporkan'; }
 function statusKind(status) { return ({'Belum dilaporkan':'unknown','Direncanakan':'planned','Berjalan':'running','Selesai':'completed','Tertunda':'delayed'})[status] || 'unknown'; }
-function toast(msg) { const el = $('#toast'); el.textContent = msg; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => {el.hidden = true}, 4200); }
+function toast(msg, duration=4200) { const el = $('#toast'); el.textContent = msg; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => {el.hidden = true}, duration); }
 function putText(sel, value) { $(sel).textContent = value; }
 function countStatus(items, name) { return items.filter(a => name === 'Status lain' ? a.status && !STATUSES.includes(a.status) : statusName(a) === name).length; }
 
@@ -484,9 +484,13 @@ async function saveEdit(event) {
     const current=loaded?activities.find(a=>a.bengkel===snapshot.bengkel&&a.no===snapshot.no):null;
     const checks=changes.map(c=>({label:FIELDS[c.field][0],expected:c.next,actual:current?editValue(current,c.field):null}));
     const matching=!!current&&checks.every(c=>valuesMatch(c.expected,c.actual));
-    putText('#syncDialogTitle',matching?'Tersimpan dan diperiksa':'Simpan diakui; perlu diperiksa');
-    putText('#syncDialogMessage',!loaded?'Backend mengakui penyimpanan, tetapi pembacaan ulang gagal. Sinkronkan dan periksa spreadsheet serta riwayat sebelum mengulang.':!current?'Aktivitas tidak ditemukan setelah pembacaan ulang. Periksa spreadsheet dan riwayat.':(matching?'Nilai saat pembacaan ulang sesuai: ':'Nilai saat pembacaan ulang berbeda dari yang dikirim; mungkin telah berubah lagi. Periksa spreadsheet dan riwayat: ')+checks.map(c=>c.label+' = '+displayCheck(c.actual)+' (dikirim '+displayCheck(c.expected)+')').join('; ')+'. Pembacaan ulang bukan jaminan data tidak berubah kemudian. Waktu simpan dan baca ulang: '+((Date.now()-saveStart)/1000).toFixed(1)+' dtk (sekali, termasuk jaringan).');
-    $('#syncDialogMark').classList.toggle('is-error',!matching);$('#syncDialog').showModal();
+    if(matching){
+      toast('Perubahan berhasil disimpan dan diperbarui.',2000);
+    }else{
+      putText('#syncDialogTitle','Simpan diakui; perlu diperiksa');
+      putText('#syncDialogMessage',!loaded?'Backend mengakui penyimpanan, tetapi pembacaan ulang gagal. Sinkronkan dan periksa spreadsheet serta riwayat sebelum mengulang.':!current?'Aktivitas tidak ditemukan setelah pembacaan ulang. Periksa spreadsheet dan riwayat.':'Nilai saat pembacaan ulang berbeda dari yang dikirim; mungkin telah berubah lagi. Periksa spreadsheet dan riwayat: '+checks.map(c=>c.label+' = '+displayCheck(c.actual)+' (dikirim '+displayCheck(c.expected)+')').join('; ')+'. Pembacaan ulang bukan jaminan data tidak berubah kemudian. Waktu simpan dan baca ulang: '+((Date.now()-saveStart)/1000).toFixed(1)+' dtk (sekali, termasuk jaringan).');
+      $('#syncDialogMark').classList.add('is-error');$('#syncDialogMark').innerHTML='<svg class="icon"><use href="#i-close"/></svg>';$('#syncDialog').showModal();
+    }
   }catch(e){
     lockData('Hasil penyimpanan belum diketahui. Tutup dialog dan sinkronkan sebelum mencoba kembali.');
     putText('#editError','Hasil penyimpanan belum diketahui. Jangan kirim ulang. Tutup dialog, sinkronkan, lalu periksa nilai aktivitas dan riwayat atau spreadsheet sebelum memutuskan mengulang.');
@@ -546,10 +550,11 @@ function wireEvents() {
   $('#syncButton').addEventListener('click',async()=>{
     if(syncBusy||saveBusy||$('#editDialog').open)return;
     const ok=await syncData();
-    putText('#syncDialogTitle',ok?'Sinkronisasi selesai':'Sinkronisasi gagal');
-    putText('#syncDialogMessage',ok?'Data spreadsheet berhasil dimuat. '+$('#connectionMessage').textContent:$('#connectionMessage').textContent);
-    $('#syncDialogMark').classList.toggle('is-error',!ok);
-    $('#syncDialogMark').innerHTML=ok?'<svg class="icon"><use href="#i-check"/></svg>':'<svg class="icon"><use href="#i-close"/></svg>';
+    if(ok){toast('Sinkronisasi selesai.',2000);return;}
+    putText('#syncDialogTitle','Sinkronisasi gagal');
+    putText('#syncDialogMessage',$('#connectionMessage').textContent);
+    $('#syncDialogMark').classList.add('is-error');
+    $('#syncDialogMark').innerHTML='<svg class="icon"><use href="#i-close"/></svg>';
     if(!$('#syncDialog').open)$('#syncDialog').showModal();
   });
   $('#syncDialogClose').addEventListener('click',()=>$('#syncDialog').close());
