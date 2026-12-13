@@ -20,9 +20,12 @@ Dashboard operasional untuk Central PG2, FM4, dan OP2, disajikan melalui [GitHub
 | `pg2-redesign.js` | Logika tampilan, perhitungan, sinkronisasi, dan edit |
 | `pg2-redesign.css` | Tampilan responsif |
 | `manifest.webmanifest`, `sw.js`, `icon-*.png` | PWA dan cache app-shell |
-| `apps-script/Code.gs`, `apps-script/Sidebar.html` | **Arsip versi lama**, bukan sumber backend PG2 v8 yang terverifikasi |
+| `apps-script/Code.gs`, `apps-script/Sidebar.html` | **Arsip versi lama**, bukan backend baru |
+| `apps-script/pg2-readonly/Code.gs` | Backend baru **tahap baca saja**, petunjuk dan batasan di folder tersebut |
 
 ## Backend dan deployment
+
+Endpoint lama telah dihapus menurut informasi pemilik; dashboard belum tersambung sampai URL baru dikonfigurasi. Backend baru tahap baca saja dan panduan pengujian ada di [`apps-script/pg2-readonly/README.md`](apps-script/pg2-readonly/README.md). **Fungsi edit backend baru belum tersedia.**
 
 Frontend menggunakan `API_URL` di `pg2-redesign.js`. Ia mengharapkan respons `pg2data8` dengan `ok`, `meta.versiData` bernilai 8, `activities`, dan `history`, serta memakai `pg2save8` untuk menyimpan perubahan satu kolom per permintaan. Jika beberapa kolom diedit, penyimpanan tidak atomik: sebagian dapat berhasil sebelum kegagalan.
 
@@ -34,7 +37,7 @@ Frontend statis diperbarui melalui branch dan pull request ke `main`, yang menja
 
 Service worker menyimpan **app-shell**, bukan snapshot data spreadsheet. API lintas origin tidak di-cache oleh service worker; permintaan baca juga memakai parameter unik agar tidak memakai respons cache browser yang sama. Ini tidak menjamin backend tidak memakai cache. Jika sinkronisasi gagal, data disembunyikan dan edit dinonaktifkan sampai sinkronisasi berhasil. Offline bukan mode kerja dengan data terakhir.
 
-API saat ini memakai JSONP dengan permintaan GET untuk edit; PIN dan nilai dikirim sebagai parameter URL dan dapat muncul pada log layanan/perantara. Gunakan PIN khusus dashboard, bukan kata sandi akun, dan batasi distribusinya. Ini bukan autentikasi pengguna individual. Perbaikan menyeluruh memerlukan perubahan **frontend dan backend aktif** ke mekanisme penulisan terautentikasi yang tidak menaruh rahasia dalam URL; mengubah frontend saja akan memutus kompatibilitas. Jangan simpan PIN, token, atau kredensial di repo.
+Frontend lama memakai JSONP dengan permintaan GET untuk edit; PIN dan nilai dikirim sebagai parameter URL dan dapat muncul pada log layanan/perantara. Gunakan PIN khusus dashboard, bukan kata sandi akun, dan batasi distribusinya. Ini bukan autentikasi pengguna individual. Perbaikan menyeluruh memerlukan perubahan **frontend dan backend aktif** ke mekanisme penulisan terautentikasi yang tidak menaruh rahasia dalam URL; mengubah frontend saja akan memutus kompatibilitas. Jangan simpan PIN, token, atau kredensial di repo.
 
 ## Pengujian
 

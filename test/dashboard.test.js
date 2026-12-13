@@ -101,3 +101,10 @@ test('JSONP membedakan kesalahan, membersihkan callback dan tidak mengulang tuli
   assert.equal(new URL(tag.src).searchParams.has('_'),false);
   await assert.rejects(pending,/Waktu menunggu/);assert.equal(tag.removed,true);
 });
+
+test('backend baca saja tidak membuka editor', () => {
+  const {run,elements}=dashboard();
+  run("dataReady=true; editEnabled=false; activities=[{bengkel:'FM4',no:1}]; editActivity('FM4',1)");
+  assert.equal(run('editing'),null);
+  assert.match(elements.get('#toast').textContent,/hanya baca/i);
+});
