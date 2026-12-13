@@ -1,4 +1,4 @@
-/* Dashboard PG2: kontrak data dan perubahan Apps Script versi 8. */
+/* Dashboard PG2: kontrak Apps Script baru. */
 'use strict';
 const SHOPS = ['Central PG2', 'FM4', 'OP2'];
 const SHOP_META = {
@@ -25,7 +25,8 @@ const COLORS = [
   ['Berjalan', '#46b7a6'], ['Selesai', '#88bd7c'],
   ['Tertunda', '#dba07e'], ['Status lain', '#aaabc2']
 ];
-const API_URL='https://script.google.com/macros/s/AKfycbxMBkPLBiibdo7pNl110XAEantA0_ADHa4M3WXui5YwEUrjxIFNSDauy1a3eKc5jRfmQQ/exec';
+// Isi URL /exec deployment baru setelah dibuat; kosong berarti belum tersambung.
+const API_URL='';
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[ch]));
@@ -49,9 +50,10 @@ const PAGES = {
 
 function jsonp(params,timeout=65000) {
   return new Promise((resolve,reject)=>{
+    if(!API_URL){reject(new Error('URL backend baru belum dikonfigurasi.'));return;}
     const name='__pg2live'+(++cbSeq), tag=document.createElement('script'), q=new URLSearchParams({...params,callback:name});
     // Bypass cache browser hanya untuk pembacaan. Jangan otomatis mengulang penulisan.
-    if(params.action==='pg2data8')q.set('_',Date.now()+'-'+Math.random().toString(36).slice(2));
+    if(params.action==='dashboard')q.set('_',Date.now()+'-'+Math.random().toString(36).slice(2));
     let finished=false;const timer=setTimeout(()=>finish(null,'Waktu menunggu layanan habis. Periksa koneksi, lalu coba sinkron lagi.'),timeout);
     function finish(v,error){if(finished)return;finished=true;clearTimeout(timer);tag.remove();delete window[name];v?resolve(v):reject(new Error(error||'Respons layanan kosong.'));}
     window[name]=v=>finish(v);tag.onerror=()=>finish(null,'Layanan tidak dapat dimuat. Periksa koneksi atau pemblokiran browser/ekstensi.');
@@ -61,7 +63,7 @@ function jsonp(params,timeout=65000) {
 }
 function connection(text,ok) {putText('#connectionMessage',text);$('#connectionPill').innerHTML='<i></i> '+(ok?'Tersinkron':'Perlu sinkron');}
 function validateResponse(d){
-  if(!d || !d.ok || d.meta?.versiData!==8 || !Array.isArray(d.activities) || !Array.isArray(d.history)) throw new Error(d?.pesan||'Data backend tidak sesuai.');
+  if(!d || !d.ok || d.meta?.versiData!==1 || d.meta?.backend!=='pg2-2027-v1' || !Array.isArray(d.activities) || !Array.isArray(d.history)) throw new Error(d?.pesan||'Data backend tidak sesuai.');
   const seen=new Set();d.activities.forEach(a=>{const key=a.bengkel+':'+a.no;if(!SHOPS.includes(a.bengkel)||!Number.isInteger(a.no)||a.no<1||seen.has(key)||typeof a.deskripsi!=='string')throw new Error('Data bengkel tidak valid atau nomor duplikat.');seen.add(key)});
   const dates=d.activities.flatMap(a=>[isoDate(a.r_mulai),isoDate(a.r_selesai)]).filter(x=>x!==null);
   if(dates.length && Math.max(...dates)-Math.min(...dates)>200*366*86400000) throw new Error('Rentang tanggal rencana melebihi 200 tahun; periksa tanggal di spreadsheet.');
@@ -74,8 +76,8 @@ async function syncData(){
   if($('#editDialog').open){toast('Tutup dialog edit sebelum sinkronisasi.');return false;}
   syncBusy=true;connection('Sedang memuat data terbaru. Tunggu hingga sinkronisasi selesai.',false);$('#syncButton').disabled=true;$('#syncButton').classList.add('is-syncing');$('#syncButton').setAttribute('aria-busy','true');$('#syncButton').setAttribute('aria-label','Sedang menyinkronkan data');
   try{
-    const d=await jsonp({action:'pg2data8'});validateResponse(d);
-    editEnabled=d.meta.editEnabled !== false;activities=d.activities;history=d.history.map(h=>({shop:h.bengkel,no:h.no,field:h.kolom,before:h.sebelum==null||h.sebelum===''?'—':h.sebelum,after:h.sesudah==null||h.sesudah===''?'—':h.sesudah,reporter:h.pelapor,time:h.waktu}));
+    const d=await jsonp({action:'dashboard'});validateResponse(d);
+    editEnabled=d.meta.editEnabled === true;activities=d.activities;history=d.history.map(h=>({shop:h.bengkel,no:h.no,field:h.kolom,before:h.sebelum==null||h.sebelum===''?'—':h.sebelum,after:h.sesudah==null||h.sesudah===''?'—':h.sesudah,reporter:h.pelapor,time:h.waktu}));
     dataReady=true;const stamp=new Date(d.meta.diambil);connection('Tersinkron '+(isNaN(stamp.getTime())?'waktu tidak tersedia':stamp.toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB')+'. '+(editEnabled?'':'Mode hanya baca; edit sementara tidak tersedia. ')+'Rencana awal perlu konfirmasi masing-masing bengkel.',true);
     render();$$('.view').forEach(p=>p.hidden=p.id!=='view-'+view);return true;
   }catch(e){lockData('Sinkronisasi gagal: '+e.message+' Data tidak ditampilkan dan edit dinonaktifkan. Coba tombol sinkron.');return false}
@@ -388,7 +390,7 @@ function editActivity(shop,no) {
   editing=activities.find(a=>a.bengkel===shop && a.no===no);
   if (!editing) return;
   putText('#editTitle',editing.deskripsi);putText('#editSubtitle',editing.bengkel+' · #'+editing.no+' · '+editing.item);
-  const fields=Object.entries(FIELDS).filter(([f])=>{if(!editing.asset)return f!=='selesai_aset'&&f!=='target_aset';const manual=editing.asset.type==='general';if(f==='progres_aktual')return manual&&editing.asset.target===null&&editing.asset.selesai===null;if(f==='target_aset')return manual||editing.asset.type==='pipa';return true;});
+  const fields=Object.entries(FIELDS).filter(([f])=>{if(!Array.isArray(editing.editable)||!editing.editable.includes(f))return false;if(!editing.asset)return f!=='selesai_aset'&&f!=='target_aset';const manual=editing.asset.type==='general';if(f==='progres_aktual')return manual&&editing.asset.target===null&&editing.asset.selesai===null;if(f==='target_aset')return manual||editing.asset.type==='pipa';return true;});
   $('#editFields').innerHTML=fields.map(([field,[label,type]])=>{
     const id='edit-'+field, opts=type==='status'?STATUSES:type==='assettype'?['Engine','Irrigator','Pipa manual','Bukan aset']:['Tinggi','Sedang','Rendah'];
     let control;
@@ -426,34 +428,41 @@ async function saveEdit(event) {
     const target=value('target_aset')===''?null:Number(value('target_aset')),done=value('selesai_aset')===''?null:Number(value('selesai_aset'));
     if(done!==null&&(target===null||done>target)){putText('#editError','Realisasi tidak boleh melebihi target dan target harus diisi.');return;}
   }
-  const pin=$('#editPin').value;if(!pin){putText('#editError','Masukkan PIN edit web.');return;}
-  // Backend v8 menyimpan satu kolom per permintaan. Atur urutan agar nilai antara tetap valid.
-  const order={r_mulai:20,r_selesai:21,target_aset:30,selesai_aset:31};
-  if(byField('r_mulai')&&byField('r_selesai')&&snapshot.r_selesai&&value('r_mulai')&&value('r_mulai')>snapshot.r_selesai){order.r_selesai=19;}
-  if(byField('target_aset')&&byField('selesai_aset')&&snapshot.asset?.selesai!=null&&(value('target_aset')===''||Number(value('target_aset'))<Number(snapshot.asset.selesai))){order.selesai_aset=29;}
-  changes.sort((a,b)=>(order[a.field]??10)-(order[b.field]??10));
+  const secret=$('#editPin').value;if(!secret){putText('#editError','Masukkan kunci edit.');return;}
   const reporter=$('#reporter').value.trim().slice(0,80), controls=$$('#editForm input, #editForm select, #editForm textarea, #editForm button');
-  saveBusy=true;controls.forEach(x=>x.disabled=true);let completed=[], current=null, historyWarning=false;
+  saveBusy=true;controls.forEach(x=>x.disabled=true);
   try {
-    for(const change of changes){
-      current=change;putText('#editError','Menyimpan '+(completed.length+1)+' dari '+changes.length+': '+FIELDS[change.field][0]+'…');
-      const result=await jsonp({action:'pg2save8',bengkel:snapshot.bengkel,no:snapshot.no,field:change.field,value:change.next===null||change.next===''?'__KOSONG__':String(change.next),sebelum:String(change.old??''),target_sebelum:String(snapshot.asset?.target??''),selesai_sebelum:String(snapshot.asset?.selesai??''),jenis_sebelum:snapshot.jenis_aset,nama_sebelum:snapshot.deskripsi,pin,pelapor:reporter});
-      if(!result.ok){
-        const message=(completed.length?'Sudah tersimpan: '+completed.join(', ')+'. ':'')+'Gagal: '+FIELDS[change.field][0]+'. '+(result.pesan||'Penyimpanan gagal.')+(completed.length?' Perubahan berikutnya belum dikirim. Tutup dialog dan sinkronkan sebelum melanjutkan.':'');
-        if(completed.length||result.err==='konflik')lockData('Penyimpanan terhenti. Tutup dialog dan sinkronkan sebelum mengedit lagi.');
-        putText('#editError',message);return;
-      }
-      completed.push(FIELDS[change.field][0]);historyWarning=historyWarning||/riwayat/i.test(result.pesan||'');
-      if(change.field==='target_aset')snapshot.asset.target=change.next===null||change.next===''?null:Number(change.next);
-      else if(change.field==='selesai_aset')snapshot.asset.selesai=change.next===null||change.next===''?null:Number(change.next);
-      else snapshot[change.field]=change.next;
+    putText('#editError','Menyimpan perubahan…');
+    const result=await postEdit({bengkel:snapshot.bengkel,no:snapshot.no,revision:snapshot.revision,changes:changes.map(c=>({field:c.field,value:c.next})),secret,pelapor:reporter});
+    if(!result.ok){
+      if(result.err==='konflik'||result.err==='unknown')lockData('Simpan terhenti. Tutup dialog dan sinkronkan sebelum melanjutkan.');
+      putText('#editError',result.pesan||'Penyimpanan gagal.');return;
     }
     $('#editDialog').close();saveBusy=false;const loaded=await syncData();
-    toast(historyWarning?'Tersimpan, tetapi riwayat mungkin gagal dicatat.':loaded?completed.length+' informasi tersimpan dan data diperbarui.':'Tersimpan, tetapi data terbaru gagal dimuat. Tekan tombol sinkron.');
+    toast(loaded?'Perubahan tersimpan dan data diperbarui.':'Tersimpan, tetapi data terbaru gagal dimuat. Tekan tombol sinkron.');
   }catch(e){
     lockData('Hasil penyimpanan belum diketahui. Tutup dialog dan sinkronkan sebelum mencoba kembali.');
-    putText('#editError',(completed.length?'Sudah tersimpan: '+completed.join(', ')+'. ':'')+'Hasil '+(current?FIELDS[current.field][0]:'penyimpanan')+' belum diketahui; perubahan berikutnya belum dikirim. Tutup dialog dan sinkronkan untuk memeriksa.');
+    putText('#editError','Hasil penyimpanan belum diketahui. Tutup dialog dan sinkronkan untuk memeriksa sebelum mencoba lagi.');
   }finally{saveBusy=false;$('#editPin').value='';controls.forEach(x=>x.disabled=false);}
+}
+async function postEdit(payload){
+  if(!API_URL || !globalThis.crypto?.getRandomValues) throw new Error('Konfigurasi atau sumber acak tidak tersedia.');
+  const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);
+  const id=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),30000);
+  try {
+    // Apps Script lintas origin mengembalikan opaque; jangan pernah mengulang POST secara otomatis.
+    await fetch(API_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...payload,id}),signal:controller.signal,referrerPolicy:'no-referrer'});
+  } catch (_) { /* POST mungkin sudah diproses; periksa hasil dengan ID acak. */ }
+  finally {clearTimeout(timer);}
+  const deadline=Date.now()+60000;
+  while(Date.now()<deadline){
+    const response=await jsonp({action:'result',id},10000);
+    if(response.err!=='pending')return response;
+    await new Promise(resolve=>setTimeout(resolve,1200));
+  }
+  throw new Error('Hasil tidak tersedia');
+
 }
 function csvExport() {
   const list=filterActivities(subset()), headers=['Bengkel','No','Kategori','Aktivitas','Jenis aset','Rencana mulai','Rencana selesai','Target aset','Aset selesai','Status','PIC','Progres aktual (%)','Kendala','Prioritas','Keterangan'];

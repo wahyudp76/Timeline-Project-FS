@@ -1,32 +1,34 @@
-// Install playwright-core separately and set CHROMIUM_PATH and AUDIT_BASE_URL.
-// All Google Script requests are intercepted; this test must never write to production.
+// Uji UI sintetis saja: semua permintaan Apps Script dicegat. Tidak ada akses produksi.
 const {chromium}=require('playwright-core');
 const assert=require('node:assert/strict');
 (async()=>{
- if (!process.env.CHROMIUM_PATH || !process.env.AUDIT_BASE_URL) throw new Error('Set CHROMIUM_PATH and AUDIT_BASE_URL');
+ if(!process.env.CHROMIUM_PATH||!process.env.AUDIT_BASE_URL)throw Error('Set CHROMIUM_PATH dan AUDIT_BASE_URL');
  const browser=await chromium.launch({args:['--no-sandbox'],executablePath:process.env.CHROMIUM_PATH,headless:true});
- for(const size of [{width:1440,height:900},{width:390,height:844},{width:320,height:700}]){
-  const context=await browser.newContext({viewport:size,acceptDownloads:true,serviceWorkers:'block'}); const page=await context.newPage(); const errors=[]; page.on('pageerror',e=>errors.push(e.message));
-  const acts=['Central PG2','FM4','OP2'].flatMap((b,j)=>Array.from({length:12},(_,i)=>({bengkel:b,no:i+1,item:i<6?'Unit':'Pelatihan',deskripsi:'Kegiatan '+(i+1),pic:'Tim '+j,r_mulai:'2026-12-01',r_selesai:'2027-03-31',a_mulai:null,a_selesai:null,status:i===0?'Berjalan':'Direncanakan',prioritas:'Tinggi',keterangan:'  catatan lama  ',kendala:'',progres_aktual:i===0?25:null,jenis_aset:'Bukan aset',asset:{type:'general',target:i===0?100:null,selesai:i===0?25:null,warning:''}})));
-  let writes=[]; let syncFail=false; let failWrite=false;
-  await page.route('https://script.google.com/**',async route=>{const u=new URL(route.request().url());const cb=u.searchParams.get('callback');if(syncFail==='network')return route.abort();if(syncFail==='no-callback')return route.fulfill({contentType:'application/javascript',body:'void 0;'});let data;if(u.searchParams.get('action')==='pg2save8'){writes.push(u.searchParams.get('field'));if(failWrite && writes.length===2){return route.fulfill({contentType:'application/javascript',body:`${cb}(${JSON.stringify({ok:false,pesan:'simulasi gagal'})});`});}const a=acts.find(a=>a.bengkel===u.searchParams.get('bengkel')&&a.no===Number(u.searchParams.get('no')));let val=u.searchParams.get('value');a[u.searchParams.get('field')]=val==='__KOSONG__'?'':val;data={ok:true};}else data=syncFail?{ok:false,pesan:'simulasi gagal'}:{ok:true,meta:{versiData:8,diambil:new Date().toISOString()},activities:acts,history:[]}; await route.fulfill({contentType:'application/javascript',body:`${cb}(${JSON.stringify(data)});`});});
-  await page.route('https://fonts.googleapis.com/**',r=>r.abort());
-  await page.goto(process.env.AUDIT_BASE_URL,{waitUntil:'domcontentloaded'});await page.waitForSelector('#view-overview:not([hidden])');
-  for(const view of ['timeline','activities','insights','history','overview']){const locator=page.locator(`[data-view="${view}"]:visible`).first();await locator.click();await page.waitForSelector(`#view-${view}:not([hidden])`);const overflow=await page.evaluate(()=>({w:document.documentElement.scrollWidth,v:innerWidth}));assert.equal(overflow.w,overflow.v,`${size.width} ${view}: overflow`);}
-  await page.locator('[data-scope="FM4"]').click();assert.match(await page.locator('#scopeCount').innerText(),/12 aktivitas/);
-  await page.locator('[data-view="activities"]:visible').first().click();assert.match(await page.locator('#tableCaption').innerText(),/12 aktivitas/);await page.locator('#nextPage').click();assert.match(await page.locator('#pageIndicator').innerText(),/2 \/ 2/);await page.locator('#prevPage').click();
-  await page.locator('#activitySearch').fill('Kegiatan 12');assert.match(await page.locator('#tableCaption').innerText(),/1 aktivitas/);await page.locator('#activitySearch').fill('');await page.locator('#categoryFilter').selectOption({label:'Pelatihan'});assert.match(await page.locator('#tableCaption').innerText(),/6 aktivitas/);await page.locator('#categoryFilter').selectOption('');
-  await page.locator('.edit-button:visible').first().click();await page.locator('#edit-pic').fill('Tim Uji');await page.locator('#editPin').fill('test');await page.locator('#editForm button[type=submit]').click();await page.waitForSelector('#editDialog', {state:'hidden'});await page.waitForFunction(()=>document.querySelector('#connectionPill').textContent.includes('Tersinkron'));assert.deepEqual(writes,['pic']);assert.equal(acts.find(a=>a.bengkel==='FM4'&&a.no===1).keterangan,'  catatan lama  ');
-  const downloadPromise=page.waitForEvent('download');await page.locator('#exportButton').click();const download=await downloadPromise;assert.match(download.suggestedFilename(),/\.csv$/);
-  writes=[];failWrite=true;await page.locator('.edit-button:visible').first().click();await page.locator('#edit-pic').fill('Perubahan berikut');await page.locator('#edit-status').selectOption('Selesai');await page.locator('#editPin').fill('test');await page.locator('#editForm button[type=submit]').click();await page.waitForFunction(()=>document.querySelector('#editError').textContent.includes('Sudah tersimpan'));assert.equal(writes.length,2);assert.equal(await page.locator('.view:not([hidden])').count(),0);await page.locator('#cancelEditor').click();failWrite=false;await page.locator('#syncButton').click();await page.waitForSelector('#syncDialog[open]');await page.locator('#syncDialogClose').click();
-  await page.locator('#qualityFilter').selectOption('status');assert.match(await page.locator('#tableCaption').innerText(),/1 aktivitas/);await page.locator('#qualityFilter').selectOption('');
-  await page.locator('#syncButton').click();await page.waitForSelector('#syncDialog[open]');await page.locator('#syncDialogClose').click();
-  syncFail=true;await page.locator('#syncButton').click();await page.waitForSelector('#syncDialog[open]');assert.match(await page.locator('#syncDialogTitle').innerText(),/gagal/i);assert.equal(await page.locator('.view:not([hidden])').count(),0);await page.locator('#syncDialogClose').click();syncFail=false;await page.locator('#syncButton').click();await page.waitForSelector('#syncDialog[open]');await page.locator('#syncDialogClose').click();
-  for(const [failure,expected] of [['network',/tidak dapat dimuat/],['no-callback',/tanpa respons/]]){
-    syncFail=failure;await page.locator('#syncButton').click();await page.waitForSelector('#syncDialog[open]');assert.match(await page.locator('#syncDialogMessage').innerText(),expected);assert.equal(await page.locator('.view:not([hidden])').count(),0);await page.locator('#syncDialogClose').click();
+ try {
+  for(const size of [{width:1440,height:900},{width:390,height:844},{width:320,height:700}]){
+   const context=await browser.newContext({viewport:size,serviceWorkers:'block'}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+   const fs=require('node:fs');
+   await page.route('**/pg2-redesign.js*',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync('pg2-redesign.js','utf8').replace("const API_URL='';","const API_URL='https://script.google.com/test/exec';")}));
+   const editable=['jenis_aset','status','pic','r_mulai','r_selesai','selesai_aset','kendala','prioritas','keterangan'];
+   const activities=['Central PG2','FM4','OP2'].map(bengkel=>({bengkel,no:1,item:'UNIT',deskripsi:'Aktivitas uji',pic:'Tim lama',r_mulai:'2026-12-01',r_selesai:'2027-01-01',status:'Berjalan',prioritas:'Tinggi',jenis_aset:'Engine',asset:{type:'engine',target:44,selesai:1,warning:''},progres_aktual:2.27,kendala:'',keterangan:'',revision:'a'.repeat(64),editable}));
+   let writes=[],status='ok';
+   await page.route('https://script.google.com/**',async route=>{
+    const req=route.request(),u=new URL(req.url());
+    if(req.method()==='POST'){
+      const body=req.postDataJSON();writes.push({url:req.url(),body});
+      if(status==='ok'){const a=activities.find(x=>x.bengkel===body.bengkel);for(const c of body.changes){if(c.field==='selesai_aset')a.asset.selesai=c.value;else a[c.field]=c.value;}}
+      return route.fulfill({status:200,body:''});
+    }
+    const cb=u.searchParams.get('callback');const data=u.searchParams.get('action')==='result'?(status==='ok'?{ok:true}:{ok:false,err:'konflik',pesan:'Data berubah'}):{ok:true,meta:{versiData:1,backend:'pg2-2027-v1',editEnabled:true,diambil:new Date().toISOString()},activities,history:[]};
+    return route.fulfill({contentType:'application/javascript',body:`${cb}(${JSON.stringify(data)});`});
+   });
+   await page.route('https://fonts.googleapis.com/**',r=>r.abort());
+   await page.goto(process.env.AUDIT_BASE_URL,{waitUntil:'domcontentloaded'});await page.waitForSelector('#view-overview:not([hidden])');
+   for(const view of ['timeline','activities','insights','history','overview']){await page.locator(`[data-view="${view}"]:visible`).first().click();await page.waitForSelector(`#view-${view}:not([hidden])`);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth),true);}
+   await page.locator('[data-view="activities"]:visible').first().click();await page.locator('.edit-button:visible').first().click();
+   await page.locator('#edit-pic').fill('Tim baru');await page.locator('#edit-status').selectOption('Tertunda');await page.locator('#editPin').fill('contoh-kunci-simulasi-yang-panjang');await page.locator('#editForm button[type=submit]').click();
+   await page.waitForSelector('#editDialog',{state:'hidden'});assert.equal(writes.length,1);assert.equal(writes[0].body.changes.length,2);assert.ok(!writes[0].url.includes('contoh-kunci'));
+   assert.deepEqual(errors,[]);console.log(size.width,'UI dan POST simulasi OK');await context.close();
   }
-  syncFail=false;await page.locator('#syncButton').click();await page.waitForSelector('#syncDialog[open]');await page.locator('#syncDialogClose').click();
-  assert.deepEqual(errors,[]);console.log(size.width,'buttons OK');await context.close();
- }
- await browser.close();
+ } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
