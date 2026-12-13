@@ -54,3 +54,14 @@
 .view:not([hidden]){animation:view-reveal .28s ease both}@keyframes view-reveal{from{opacity:.55;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media(max-width:800px){.back-top{right:16px;bottom:83px;width:44px;height:44px}.sync-dialog{padding:24px}}
 @media(prefers-reduced-motion:reduce){.reset-button.is-syncing .icon{animation:none}.view:not([hidden]){animation:none}.back-top,.metric-card,.started-card,.analysis-highlight,.analysis-kpi,.milestone-card{transition:none}}
+
+/* Tindak lanjut, perbandingan, dan filter riwayat */
+.followup-surface,.compare-surface{margin:22px 0;padding:24px}
+.followup-controls{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0 18px}
+.followup-controls label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:#51655e;min-width:150px;flex:1}
+.followup-controls input,.followup-controls select{width:100%;min-width:0;padding:10px;border:1px solid #d8e2dc;border-radius:8px;background:#fff;color:#263b35;font:inherit}
+.followup-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #e6ede9}
+.followup-row>div{min-width:0}.followup-row small,.comparison-shops small{display:block;color:#667971;line-height:1.55;overflow-wrap:anywhere}
+.comparison-row{padding:14px 0;border-top:1px solid #e6ede9}.comparison-row h4{margin:0 0 10px;overflow-wrap:anywhere}.comparison-row h4 small{color:#71837b;font-weight:400}
+.comparison-shops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.comparison-shops>div{background:#f5f8f5;padding:10px;border-radius:8px;min-width:0}
+@media(max-width:600px){.followup-surface,.compare-surface{padding:18px}.comparison-shops{grid-template-columns:1fr}.followup-controls label{min-width:120px}}
