@@ -1,0 +1,62 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+// Jalankan fungsi dashboard sebenarnya dengan DOM minimal, tanpa inisialisasi jaringan.
+function dashboard() {
+  const elements = new Map();
+  const document = {querySelector(selector) {
+    if (!elements.has(selector)) elements.set(selector, {innerHTML: '', textContent: ''});
+    return elements.get(selector);
+  }};
+  const source = fs.readFileSync('pg2-redesign.js', 'utf8').replace(/\ninit\(\);\s*$/, '\n');
+  const context = vm.createContext({document, console, URLSearchParams, Intl, Date, setTimeout, clearTimeout});
+  vm.runInContext(source, context);
+  return {run: code => vm.runInContext(code, context), elements};
+}
+
+test('progres kosong tidak dianggap nol dan nol tetap laporan', () => {
+  const {run} = dashboard();
+  assert.equal(run('isReported(null)'), false);
+  assert.equal(run("isReported('')"), false);
+  assert.equal(run('isReported(0)'), true);
+  assert.equal(run('isReported(101)'), false);
+  assert.equal(run('avg([{progres_aktual: null}, {progres_aktual: 0}, {progres_aktual: 80}])'), 40);
+  assert.equal(run('avg([{progres_aktual: null}])'), null);
+});
+
+test('milestone mensyaratkan seluruh tanggal dan status selesai', () => {
+  const {run} = dashboard();
+  assert.equal(run(`milestoneGroups([
+    {item:'A',r_selesai:'2027-01-01',status:'Selesai'},
+    {item:'A',r_selesai:'2027-02-01',status:'Berjalan'}
+  ])[0].target`), '2027-02-01');
+  assert.equal(run(`milestoneGroups([{item:'A',r_selesai:'2027-01-01',status:'Selesai'}, {item:'A',r_selesai:null,status:'Selesai'}])[0].target`), '');
+  assert.equal(run(`milestoneGroups([{item:'A',status:'Selesai'}, {item:'A',status:'Berjalan'}])[0].achieved`), false);
+});
+
+test('riwayat menampilkan hingga 100 entri sesuai cakupan', () => {
+  const {run, elements} = dashboard();
+  run(`history = Array.from({length: 120}, (_, i) => ({shop: i % 2 ? 'FM4' : 'OP2', no:i+1, field:'status', before:'a', after:'b', time:''})); renderHistory();`);
+  assert.equal((elements.get('#historyList').innerHTML.match(/class="history-row"/g) || []).length, 100);
+  run("scope = 'FM4'; renderHistory();");
+  assert.equal((elements.get('#historyList').innerHTML.match(/class="history-row"/g) || []).length, 60);
+});
+
+test('validasi backend v8 dan duplikasi bengkel/nomor', () => {
+  const {run} = dashboard();
+  assert.doesNotThrow(() => run(`validateResponse({ok:true,meta:{versiData:8},activities:[{bengkel:'FM4',no:1,deskripsi:'A'}],history:[]})`));
+  assert.throws(() => run(`validateResponse({ok:true,meta:{versiData:7},activities:[],history:[]})`));
+  assert.throws(() => run(`validateResponse({ok:true,meta:{versiData:8},activities:[{bengkel:'FM4',no:1,deskripsi:'A'},{bengkel:'FM4',no:1,deskripsi:'B'}],history:[]})`));
+});
+
+test('versi app-shell konsisten dengan index', () => {
+  const html = fs.readFileSync('index.html', 'utf8');
+  const sw = fs.readFileSync('sw.js', 'utf8');
+  const js = html.match(/pg2-redesign\.js\?v=\d+/)[0];
+  const css = html.match(/pg2-redesign\.css\?v=\d+/)[0];
+  assert.ok(sw.includes(js));
+  assert.ok(sw.includes(css));
+});

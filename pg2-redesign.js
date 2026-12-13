@@ -1,4 +1,4 @@
-/* Dashboard PG2: data dan perubahan melalui Apps Script versi 5. */
+/* Dashboard PG2: kontrak data dan perubahan Apps Script versi 8. */
 'use strict';
 const SHOPS = ['Central PG2', 'FM4', 'OP2'];
 const SHOP_META = {
@@ -359,7 +359,7 @@ function renderInsights(items) {
   $('#insightPlan').innerHTML=monthlyChart(items,true);
 }
 function renderHistory() {
-  const entries=history.filter(h=>scope==='Global PG2'||h.shop===scope).slice(0,60);
+  const entries=history.filter(h=>scope==='Global PG2'||h.shop===scope).slice(0,100);
   $('#historyList').innerHTML=entries.length?entries.map(h=>'<div class="history-row"><div class="history-icon"><svg class="icon"><use href="#i-edit"/></svg></div><div><b>'+esc(h.shop)+' · #'+esc(h.no)+' '+esc(h.desc || activities.find(a=>a.bengkel===h.shop&&a.no===h.no)?.deskripsi || '')+' · '+esc(FIELDS[h.field]?.[0]||h.field)+'</b><p>'+esc(h.before ?? '—')+' → '+esc(h.after ?? '—')+' · Pelapor: '+esc(h.reporter||'Tidak diisi')+'</p></div><time>'+esc(formatTime(h.time))+'</time></div>').join(''):'<div class="history-empty"><div class="history-empty-icon"><svg class="icon"><use href="#i-history"/></svg></div><h4>Belum ada riwayat perubahan</h4><p>Perubahan melalui dashboard bengkel akan muncul di sini.</p></div>';
 }
 function formatTime(v) {const d=new Date(v);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(d):'—';}

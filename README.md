@@ -1,40 +1,36 @@
-# Timeline Project Irigasi 2027 — Dashboard (PWA)
+# Field Support PG2 — Timeline Persiapan Irigasi 2027
 
-Dashboard interaktif **Timeline Persiapan Irigasi 2027** (periode November 2026 – Juni 2027),
-disajikan sebagai **Progressive Web App** lewat GitHub Pages.
+Dashboard operasional untuk Central PG2, FM4, dan OP2, disajikan melalui [GitHub Pages](https://wahyudp76.github.io/Timeline-Project-FS/) sebagai Progressive Web App (PWA).
 
-🔗 **Live:** https://wahyudp76.github.io/Timeline-Project-FS/
+## Fungsi dan interpretasi
 
-## Fitur
-- Gantt rencana vs realisasi + garis "hari ini" + pita pekan berjalan
-- KPI otomatis: **pekan berjalan ke-N dari 32**, progres realisasi (rata-rata & berbobot durasi), jumlah status
-- Progres per kategori, distribusi status, beban kerja per pekan
-- Filter/pencarian, sort tabel, catatan kualitas data, agenda 30 hari ke depan
-- Mode presentasi (layar penuh), tema gelap/terang, cetak/PDF
-- **Data live** dari Google Spreadsheet via web app Apps Script (mode JSONP);
-  fallback otomatis ke snapshot bila spreadsheet tidak terjangkau / offline
-- Ikon & manifest PWA → *Add to Home Screen* memakai logo kustom; service worker = cache offline
+- Ringkasan rencana, laporan, pekerjaan yang dimulai, dan hal yang perlu dilengkapi.
+- Timeline per aktivitas dan milestone per kategori; beban bulanan dihitung dari irisan tanggal rencana, bukan penyelesaian aktual.
+- Daftar aktivitas dengan pencarian, filter, ekspor CSV, dan edit per bengkel menggunakan PIN.
+- Analisis status dan progres, serta riwayat hingga 100 perubahan yang dikirim backend. Perubahan langsung di spreadsheet tidak tercatat dalam riwayat dashboard; nama pelapor tidak diverifikasi.
+- Global PG2 menggabungkan tiga bengkel; aktivitas yang sama di tiga bengkel dihitung sebagai tiga baris.
+- Progres kosong bukan 0%. Rata-rata adalah rata-rata sederhana dari nilai progres yang dilaporkan, bukan rata-rata berbobot target atau jumlah aset. Target lewat berarti tanggal rencana telah lewat dan status belum Selesai, bukan kepastian keterlambatan aktual. Rencana awal perlu dikonfirmasi bengkel.
 
-## Struktur repo
-```
-index.html              dashboard PWA (root situs GitHub Pages)
-manifest.webmanifest    metadata PWA (nama, ikon, warna tema)
-sw.js                   service worker (app-shell offline)
-icon-180/192/512.png    ikon PWA
-apps-script/Code.gs     skrip Apps Script — API data (JSONP) + alat sheet; /exec di browser dialihkan ke GitHub Pages
-apps-script/Sidebar.html    dashboard ringkas versi sidebar Google Sheets
-```
+## Struktur
 
-## Mengubah data / kode
-1. **Data aktivitas** diedit langsung di Google Spreadsheet sumber (menu 🌾 Irigasi 2027 → 🩺 Perbaiki Dashboard sekali saat pemasangan pertama).
-2. **Kode dashboard**: edit `index.html` di repo ini → commit → GitHub Pages rebuild otomatis (±1 menit).
-3. **Endpoint data**: konstanta `API_URL` di dalam `index.html` menunjuk ke web app Apps Script (`/exec`).
-   Bila URL deployment berubah, perbarui satu baris itu.
-4. **Skrip Apps Script** (bila diubah): salin ulang `apps-script/Code.gs` ke editor Apps Script,
-   lalu **Deploy → Manage deployments → Version: New version** agar `/exec` memakai versi baru.
-   Apps Script **tidak lagi menyajikan UI** — hanya API data + sidebar spreadsheet.
-   UI dashboard tunggal = GitHub Pages (repo ini); tidak ada file `Dashboard.html` untuk ditempel ulang.
+| Berkas | Kegunaan |
+| --- | --- |
+| `index.html` | Struktur antarmuka dashboard |
+| `pg2-redesign.js` | Logika tampilan, perhitungan, sinkronisasi, dan edit |
+| `pg2-redesign.css` | Tampilan responsif |
+| `manifest.webmanifest`, `sw.js`, `icon-*.png` | PWA dan cache app-shell |
+| `apps-script/Code.gs`, `apps-script/Sidebar.html` | **Arsip versi lama**, bukan sumber backend PG2 v8 yang terverifikasi |
 
-## Catatan keamanan
-Jangan menaruh token/API key di dalam repo. Dashboard ini hanya memanggil endpoint publik
-web app Apps Script (read-only, tanpa kredensial di sisi klien).
+## Backend dan deployment
+
+Frontend menggunakan `API_URL` di `pg2-redesign.js`. Ia mengharapkan respons `pg2data8` dengan `ok`, `meta.versiData` bernilai 8, `activities`, dan `history`, serta memakai `pg2save8` untuk menyimpan perubahan satu kolom per permintaan. Jika beberapa kolom diedit, penyimpanan tidak atomik: sebagian dapat berhasil sebelum kegagalan.
+
+**Jangan menyalin atau men-deploy `apps-script/Code.gs` di repo ini ke proyek aktif.** Kode tersebut menggunakan kontrak lama dan tidak sesuai frontend v8. Ambil dan cocokkan sumber Apps Script aktif serta deployment-nya terlebih dahulu; sumber backend aktif belum tersedia di repo ini. Pembuatan versi/deployment Apps Script adalah proses terpisah dari GitHub Pages.
+
+Frontend statis diperbarui melalui branch dan pull request ke `main`, yang menjadi sumber GitHub Pages. Saat mengubah frontend, perbarui versi berkas terkait pada `index.html`, daftar `ASSETS` dan nama `CACHE` pada `sw.js` agar app-shell lama diperbarui. Jalankan `node --test` sebelum mengirim perubahan.
+
+## Offline dan keamanan
+
+Service worker menyimpan **app-shell**, bukan snapshot data spreadsheet. API lintas origin tidak di-cache; jika sinkronisasi gagal, data disembunyikan dan edit dinonaktifkan sampai sinkronisasi berhasil. Offline bukan mode kerja dengan data terakhir.
+
+API saat ini memakai JSONP dengan permintaan GET untuk edit; PIN dan nilai dikirim sebagai parameter URL dan dapat muncul pada log layanan/perantara. Gunakan PIN khusus dashboard, bukan kata sandi akun, dan batasi distribusinya. Ini bukan autentikasi pengguna individual. Perbaikan menyeluruh memerlukan perubahan **frontend dan backend aktif** ke mekanisme penulisan terautentikasi yang tidak menaruh rahasia dalam URL; mengubah frontend saja akan memutus kompatibilitas. Jangan simpan PIN, token, atau kredensial di repo.
