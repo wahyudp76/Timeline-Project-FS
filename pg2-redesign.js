@@ -81,7 +81,7 @@ async function syncData(){
   try{
     const d=await jsonp({action:'dashboard'});validateResponse(d);
     editEnabled=canEditFromMeta(d.meta);activities=d.activities;history=d.history.map(h=>({shop:h.bengkel,no:h.no,field:h.kolom,before:h.sebelum==null||h.sebelum===''?'—':h.sebelum,after:h.sesudah==null||h.sesudah===''?'—':h.sesudah,reporter:h.pelapor,time:h.waktu}));
-    dataReady=true;const stamp=new Date(d.meta.diambil);connection('Tersinkron '+(isNaN(stamp.getTime())?'waktu tidak tersedia':stamp.toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB')+' · waktu baca '+((Date.now()-syncStart)/1000).toFixed(1)+' dtk (sekali, termasuk jaringan). '+(editEnabled?'':'Mode hanya baca; edit sementara tidak tersedia. ')+'Rencana awal perlu konfirmasi masing-masing bengkel.',true);
+    dataReady=true;const stamp=new Date(d.meta.diambil);connection('Tersinkron '+(isNaN(stamp.getTime())?'waktu tidak tersedia':stamp.toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB')+' · waktu baca '+((Date.now()-syncStart)/1000).toFixed(1)+' dtk (sekali, termasuk jaringan'+(typeof d.meta.waktuBackendMs==='number'?', proses backend '+(d.meta.waktuBackendMs/1000).toFixed(1)+' dtk':'')+'). '+(editEnabled?'':'Mode hanya baca; edit sementara tidak tersedia. ')+'Rencana awal perlu konfirmasi masing-masing bengkel.',true);
     render();$$('.view').forEach(p=>p.hidden=p.id!=='view-'+view);return true;
   }catch(e){lockData('Sinkronisasi gagal: '+e.message+' Data tidak ditampilkan dan edit dinonaktifkan. Coba tombol sinkron.');return false}
   finally{syncBusy=false;$('#syncButton').disabled=false;$('#syncButton').classList.remove('is-syncing');$('#syncButton').removeAttribute('aria-busy');$('#syncButton').setAttribute('aria-label','Sinkronkan data');}
@@ -103,6 +103,7 @@ function countStatus(items, name) { return items.filter(a => name === 'Status la
 function navigate(to) {
   if (!PAGES[to]) return;
   view = to;
+  if(dataReady)render();
   $$('.view').forEach(panel => panel.hidden = !dataReady || panel.id !== 'view-' + to);
   $$('[data-view]').forEach(btn => { const active = btn.dataset.view === to; btn.classList.toggle('active', active); if (active) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current'); });
   putText('#breadcrumb', PAGES[to][0]); putText('#pageTitle', PAGES[to][1]); putText('#pageSubtitle', PAGES[to][2]);
@@ -111,15 +112,12 @@ function navigate(to) {
 function render() {
   const items = subset();
   putText('#scopeCount', items.length + ' aktivitas');
-  renderOverview(items);
-  renderOperationalHighlights(items);
-  renderFollowup(items);
-  renderComparison();
-  renderStarted(items);
-  renderTimeline(items);
-  renderActivities(items);
-  renderInsights(items);
-  renderHistory();
+  // Bangun hanya panel yang terlihat; panel lain dirender saat dibuka.
+  if(view==='overview'){renderOverview(items);renderOperationalHighlights(items);renderFollowup(items);renderStarted(items);}
+  else if(view==='timeline')renderTimeline(items);
+  else if(view==='activities')renderActivities(items);
+  else if(view==='insights'){renderComparison();renderInsights(items);}
+  else if(view==='history')renderHistory();
 }
 function renderOverview(items) {
   const reported = items.filter(a => isReported(a.progres_aktual)).length;
