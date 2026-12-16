@@ -31,17 +31,20 @@ function output_(result, cb) {
 function readDashboard_() {
   const id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
   if (!id) throw new Error('SPREADSHEET_ID belum diatur');
+  const startMs=Date.now();
   const ss = SpreadsheetApp.openById(id), zone = ss.getSpreadsheetTimeZone();
+  const refs=PG2_SHEETS.map(name=>{const sh=ss.getSheetByName(name);if(!sh)throw new Error('Tab tidak ditemukan: '+name);return {name:name,sh:sh,last:sh.getLastRow()};});
+  const batchedFormulas = readFormulasBatch_(id,refs);
   const activities = [];
-  PG2_SHEETS.forEach(name => {
-    const sh = ss.getSheetByName(name);
+  refs.forEach(ref => {
+    const name=ref.name, sh=ref.sh;
     if (!sh) throw new Error('Tab tidak ditemukan: ' + name);
     if (sh.getLastColumn() < PG2_HEADERS.length) throw new Error('Jumlah kolom tidak sesuai: ' + name);
-    const last = sh.getLastRow();
+    const last = ref.last;
     if (last < 1) throw new Error('Header tidak ditemukan: ' + name);
     const rows = sh.getRange(1,1,last,PG2_HEADERS.length).getValues();
     if (PG2_HEADERS.some((h,i) => String(rows[0][i]).trim().toUpperCase() !== h)) throw new Error('Header berubah: ' + name);
-    const formulas = last > 1 ? sh.getRange(2,1,last-1,PG2_HEADERS.length).getFormulas() : [];
+    const formulas = last > 1 ? (batchedFormulas ? batchedFormulas[name] : sh.getRange(2,1,last-1,PG2_HEADERS.length).getFormulas()) : [];
     const seen = new Set();
     rows.slice(1).forEach((r,i) => {
       if (r[0] === '' && r[2] === '') return;
@@ -65,7 +68,40 @@ function readDashboard_() {
         revision:revision_(r,formulas[i]), editable:Object.keys(EDIT_COLUMNS).filter(f => !formulas[i][EDIT_COLUMNS[f]])});
     });
   });
-  return {ok:true,meta:{versiData:1,backend:'pg2-2027-v1',diambil:new Date().toISOString(),editEnabled:true,publicEdit:true},activities:activities,history:history_(ss)};
+  const history=history_(ss);
+  return {ok:true,meta:{versiData:1,backend:'pg2-2027-v1',diambil:new Date().toISOString(),editEnabled:true,publicEdit:true,waktuBackendMs:Date.now()-startMs,metodeRumus:batchedFormulas?'batch':'fallback'},activities:activities,history:history};
+}
+
+// Ambil rumus tiga bengkel dalam satu request; nilai tetap dibaca SpreadsheetApp
+// agar tipe tanggal, 0/kosong dan hash revisi tetap sama. Fallback ke getFormulas.
+function readFormulasBatch_(id,refs) {
+  if(typeof Sheets==='undefined' || !Sheets.Spreadsheets || typeof Sheets.Spreadsheets.get!=='function')return null;
+  const active=refs.filter(r=>r.last>1);
+  const result=Object.fromEntries(refs.map(r=>[r.name,Array.from({length:Math.max(0,r.last-1)},()=>Array(PG2_HEADERS.length).fill(''))]));
+  if(!active.length)return result;
+  try {
+    const ranges=active.map(r=>"'"+r.name.replace(/'/g,"''")+"'!A2:R"+r.last);
+    const response=Sheets.Spreadsheets.get(id,{ranges:ranges,includeGridData:true,fields:'sheets(properties(title),data(startRow,startColumn,rowData(values(userEnteredValue(formulaValue)))))'});
+    const seen=new Set();
+    (response.sheets||[]).forEach(sheet=>{
+      const name=sheet.properties && sheet.properties.title, ref=active.find(r=>r.name===name);
+      if(!ref || seen.has(name))throw new Error('Respons rumus tidak sesuai');
+      if(!Array.isArray(sheet.data) || sheet.data.length!==1 || (sheet.data[0].startRow||0)!==1 || (sheet.data[0].startColumn||0)!==0)throw new Error('Rentang rumus tidak sesuai');
+      seen.add(name);
+      sheet.data.forEach(grid=>{
+        const rowOffset=(grid.startRow||0)-1, colOffset=grid.startColumn||0;
+        (grid.rowData||[]).forEach((row,i)=>(row.values||[]).forEach((cell,j)=>{
+          const ri=rowOffset+i, ci=colOffset+j, formula=cell.userEnteredValue && cell.userEnteredValue.formulaValue;
+          if(ri>=0 && ri<result[name].length && ci>=0 && ci<PG2_HEADERS.length && typeof formula==='string')result[name][ri][ci]=formula;
+        }));
+      });
+    });
+    if(active.some(r=>!seen.has(r.name)))throw new Error('Respons rumus tidak lengkap');
+    return result;
+  } catch(err) {
+    console.warn('Pembacaan rumus berkelompok gagal; gunakan pembacaan biasa.');
+    return null;
+  }
 }
 function numberOrNull_(v) { return typeof v === 'number' && Number.isFinite(v) ? v : null; }
 function dateOnly_(value, zone) {

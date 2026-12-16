@@ -29,3 +29,23 @@ test('header berubah dan callback berbahaya ditolak',()=>{const f=fixture();f.ra
 test('mengosongkan nilai menggunakan field mask, dan menolak rumus metadata',()=>{const f=fixture(),p=request(f,[{field:'pic',value:''}]);assert.equal(f.ctx.save_(p).ok,true);const cell=f.calls[0].body.requests[0].updateCells.rows[0].values[0];assert.equal(Object.keys(cell).length,0);const g=fixture();g.formulas['Central PG2'][1][13]='=TODAY()';const q=request(g,[{field:'pic',value:'Baru'}]);assert.equal(g.ctx.save_(q).err,'formula');assert.equal(g.calls.length,0);});
 
 test('layanan Sheets tidak tersedia dideteksi sebelum menulis',()=>{const f=fixture(),p=request(f,[{field:'pic',value:'Baru'}]);vm.runInContext('Sheets=undefined',f.ctx);const result=f.ctx.save_(p);assert.equal(result.err,'config');assert.match(result.pesan,/Belum ada perubahan yang dikirim/);assert.equal(f.calls.length,0);});
+
+
+test('pembacaan rumus berkelompok identik dengan getFormulas, revisi dan validasi edit',()=>{
+ const f=fixture();
+ f.raw['Central PG2'][1][3]='=teks biasa';
+ const original=f.ctx.readDashboard_(); let calls=0;
+ f.ctx.Sheets.Spreadsheets.get=(id,opts)=>{calls++;assert.equal(id,'test');assert.equal(opts.includeGridData,true);assert.equal(opts.ranges.length,3);return {sheets:['Central PG2','FM4','OP2'].map(name=>({properties:{title:name},data:[{startRow:1,rowData:f.formulas[name].slice(1).map(row=>({values:row.map(formula=>formula?{userEnteredValue:{formulaValue:formula}}:{})}))}]}))};};
+ const batched=f.ctx.readDashboard_();assert.equal(calls,1);assert.equal(batched.meta.metodeRumus,'batch');assert.equal(original.meta.metodeRumus,'fallback');
+ assert.equal(JSON.stringify(batched.activities),JSON.stringify(original.activities));assert.equal(JSON.stringify(batched.history),JSON.stringify(original.history));
+ assert.equal(batched.activities[0].editable.includes('pic'),true);
+ const p={id:'a'.repeat(32),bengkel:'Central PG2',no:1,revision:batched.activities[0].revision,pelapor:'Tim',changes:[{field:'pic',value:'Baru'}]};assert.equal(f.ctx.save_(p).ok,true);
+});
+
+test('pembacaan rumus kembali ke cara lama jika API gagal atau data tidak lengkap',()=>{
+ const f=fixture(), original=f.ctx.readDashboard_();
+ f.ctx.Sheets.Spreadsheets.get=()=>{throw Error('simulated API unavailable')};
+ assert.equal(JSON.stringify(f.ctx.readDashboard_().activities),JSON.stringify(original.activities));
+ f.ctx.Sheets.Spreadsheets.get=()=>({sheets:[{properties:{title:'Central PG2'}}]});
+ assert.equal(JSON.stringify(f.ctx.readDashboard_().activities),JSON.stringify(original.activities));
+});
