@@ -2,7 +2,8 @@
 // Microbenchmark baseline (HEAD) vs working tree. Google services are simulated:
 // results measure cache effect in-process, not Apps Script or production latency.
 const vm=require('node:vm'),fs=require('node:fs'),cp=require('node:child_process'),crypto=require('node:crypto');
-const baseline=cp.execFileSync('git',['show','HEAD:apps-script/Code.gs'],{encoding:'utf8'});
+// Base commit of this work branch, before cache changes.
+const baseline=cp.execFileSync('git',['show','f5dfcf2f269043e6ce3c2b1c6b5ddcce4a9d5740:apps-script/Code.gs'],{encoding:'utf8'});
 const current=fs.readFileSync('apps-script/Code.gs','utf8');
 const headers=['NO','ITEM','DESKRIPSI','PIC','RENCANA MULAI','RENCANA SELESAI','REALISASI MULAI','REALISASI SELESAI','STATUS','PRIORITAS','KETERANGAN','PROGRES AKTUAL (%)','KENDALA','TERAKHIR DIUBAH','DIPERBARUI OLEH','TARGET ASET','ASET SELESAI','JENIS ASET'];
 const historyHeaders=['WAKTU','BENGKEL','AKTIVITAS NO','KOLOM','NILAI SEBELUM','NILAI SESUDAH','NAMA PELAPOR','SUMBER'];
