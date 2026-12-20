@@ -16,7 +16,7 @@ function fixture(){
  const ContentService={MimeType:{JSON:'json',JAVASCRIPT:'js'},createTextOutput:text=>({text,setMimeType(m){this.mime=m;return this;}})};
  const Utilities={DigestAlgorithm:{SHA_256:1},Charset:{UTF_8:1},computeDigest:(_a,s)=>Array.from(crypto.createHash('sha256').update(s).digest()),formatDate:(x)=>x.toISOString().slice(0,10)};
  const Sheets={Spreadsheets:{batchUpdate(body,id){if(throwBatch)throw Error('simulated failure');calls.push({body,id});}}};
- const ctx=vm.createContext({console,Date,Set,ContentService,Utilities,Sheets,PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]})},SpreadsheetApp:{openById:()=>ss},CacheService:{getScriptCache:()=>({get:k=>store.get(k),put:(k,v)=>store.set(k,v)})},LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock:()=>{}})}});
+ const ctx=vm.createContext({console,Date,Set,ContentService,Utilities,Sheets,PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]})},SpreadsheetApp:{openById:()=>ss},CacheService:{getScriptCache:()=>({get:k=>store.get(k),put:(k,v)=>store.set(k,v),remove:k=>store.delete(k)})},LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock:()=>{}})}});
  vm.runInContext(src,ctx);return {ctx,raw,formulas,props,calls,failBatch(){throwBatch=true}};
 }
 function request(f,changes){const a=f.ctx.readDashboard_().activities[0];return {id:'a'.repeat(32),bengkel:'Central PG2',no:1,revision:a.revision,pelapor:'Tim',changes};}
@@ -34,12 +34,22 @@ test('layanan Sheets tidak tersedia dideteksi sebelum menulis',()=>{const f=fixt
 test('pembacaan rumus berkelompok identik dengan getFormulas, revisi dan validasi edit',()=>{
  const f=fixture();
  f.raw['Central PG2'][1][3]='=teks biasa';
- const original=f.ctx.readDashboard_(); let calls=0;
+ const original=f.ctx.readDashboard_();
+ f.ctx.CacheService.getScriptCache().remove('dashboard:v1:'+f.ctx.digest_('test').slice(0,32));
+ let calls=0;
  f.ctx.Sheets.Spreadsheets.get=(id,opts)=>{calls++;assert.equal(id,'test');assert.equal(opts.includeGridData,true);assert.equal(opts.ranges.length,3);return {sheets:['Central PG2','FM4','OP2'].map(name=>({properties:{title:name},data:[{startRow:1,rowData:f.formulas[name].slice(1).map(row=>({values:row.map(formula=>formula?{userEnteredValue:{formulaValue:formula}}:{})}))}]}))};};
  const batched=f.ctx.readDashboard_();assert.equal(calls,1);assert.equal(batched.meta.metodeRumus,'batch');assert.equal(original.meta.metodeRumus,'fallback');
  assert.equal(JSON.stringify(batched.activities),JSON.stringify(original.activities));assert.equal(JSON.stringify(batched.history),JSON.stringify(original.history));
  assert.equal(batched.activities[0].editable.includes('pic'),true);
  const p={id:'a'.repeat(32),bengkel:'Central PG2',no:1,revision:batched.activities[0].revision,pelapor:'Tim',changes:[{field:'pic',value:'Baru'}]};assert.equal(f.ctx.save_(p).ok,true);
+});
+
+test('cache dashboard mempercepat pembacaan berulang dan diinvalidasi setelah simpan',()=>{
+ const f=fixture();
+ const first=f.ctx.readDashboard_();assert.equal(first.meta.cache,'miss');
+ const second=f.ctx.readDashboard_();assert.equal(second.meta.cache,'hit');assert.equal(second.meta.waktuBackendMs,0);
+ const p=request(f,[{field:'pic',value:'Baru'}]);assert.equal(f.ctx.save_(p).ok,true);
+ const after=f.ctx.readDashboard_();assert.equal(after.meta.cache,'miss');
 });
 
 test('pembacaan rumus kembali ke cara lama jika API gagal atau data tidak lengkap',()=>{

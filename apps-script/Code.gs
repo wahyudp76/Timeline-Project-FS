@@ -31,6 +31,21 @@ function output_(result, cb) {
 function readDashboard_() {
   const id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
   if (!id) throw new Error('SPREADSHEET_ID belum diatur');
+  const cache=CacheService.getScriptCache(), cacheKey='dashboard:v1:'+digest_(id).slice(0,32);
+  // Cache singkat mengurangi panggilan SpreadsheetApp/API saat banyak pengguna membuka
+  // dashboard berdekatan. Batas ukuran dijaga di bawah limit CacheService (100 KB/key).
+  try {
+    const manifest=cache.get(cacheKey);
+    if(manifest){
+      const info=JSON.parse(manifest), parts=[];
+      for(let i=0;i<info.count;i++){const part=cache.get(cacheKey+':'+info.version+':'+i);if(part===null)throw new Error('Cache tidak lengkap');parts.push(part);}
+      const result=JSON.parse(parts.join(''));
+      result.meta.diambil=new Date().toISOString();
+      result.meta.waktuBackendMs=0;
+      result.meta.cache='hit';
+      return result;
+    }
+  } catch (_) { /* Cache rusak/terbuang: baca sumber spreadsheet seperti biasa. */ }
   const startMs=Date.now();
   const ss = SpreadsheetApp.openById(id), zone = ss.getSpreadsheetTimeZone();
   const refs=PG2_SHEETS.map(name=>{const sh=ss.getSheetByName(name);if(!sh)throw new Error('Tab tidak ditemukan: '+name);return {name:name,sh:sh,last:sh.getLastRow()};});
@@ -69,7 +84,18 @@ function readDashboard_() {
     });
   });
   const history=history_(ss);
-  return {ok:true,meta:{versiData:1,backend:'pg2-2027-v1',diambil:new Date().toISOString(),editEnabled:true,publicEdit:true,waktuBackendMs:Date.now()-startMs,metodeRumus:batchedFormulas?'batch':'fallback'},activities:activities,history:history};
+  const result={ok:true,meta:{versiData:1,backend:'pg2-2027-v1',diambil:new Date().toISOString(),editEnabled:true,publicEdit:true,waktuBackendMs:Date.now()-startMs,metodeRumus:batchedFormulas?'batch':'fallback',cache:'miss'},activities:activities,history:history};
+  try {
+    const serialized=JSON.stringify(result), chunkSize=70000;
+    // Pecah payload: setiap value cache tetap di bawah limit 100 KB/key.
+    // Total dibatasi agar tidak menghabiskan kuota CacheService; cache selalu opsional.
+    if(serialized.length<=700000){
+      const version=digest_(serialized).slice(0,16), count=Math.ceil(serialized.length/chunkSize);
+      for(let i=0;i<count;i++)cache.put(cacheKey+':'+version+':'+i,serialized.slice(i*chunkSize,(i+1)*chunkSize),15);
+      cache.put(cacheKey,JSON.stringify({version:version,count:count}),15);
+    }
+  } catch (_) { /* Cache bersifat optimasi; sumber utama tetap spreadsheet. */ }
+  return result;
 }
 
 // Ambil rumus tiga bengkel dalam satu request; nilai tetap dibaca SpreadsheetApp
@@ -226,5 +252,7 @@ function save_(p) {
   // Satu batchUpdate Sheets API: semua sel dan riwayat diterapkan bersama atau ditolak.
   // Exception selama panggilan tetap dianggap tidak pasti: jangan mengirim ulang otomatis.
   Sheets.Spreadsheets.batchUpdate({requests:requests},id);
+  // Pastikan pembacaan berikutnya melihat hasil baru segera, bukan entri TTL lama.
+  try { CacheService.getScriptCache().remove('dashboard:v1:'+digest_(id).slice(0,32)); } catch (_) {}
   return {ok:true};
 }
