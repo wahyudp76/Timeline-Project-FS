@@ -64,7 +64,25 @@ function jsonp(params,timeout=65000) {
 function connection(text,ok) {putText('#connectionMessage',text);$('#connectionPill').innerHTML='<i></i> '+(ok?'Tersinkron':'Perlu sinkron');}
 function validateResponse(d){
   if(!d || !d.ok || d.meta?.versiData!==1 || d.meta?.backend!=='pg2-2027-v1' || !Array.isArray(d.activities) || !Array.isArray(d.history)) throw new Error(d?.pesan||'Data backend tidak sesuai.');
-  const seen=new Set();d.activities.forEach(a=>{const key=a.bengkel+':'+a.no;if(!SHOPS.includes(a.bengkel)||!Number.isInteger(a.no)||a.no<1||seen.has(key)||typeof a.deskripsi!=='string')throw new Error('Data bengkel tidak valid atau nomor duplikat.');seen.add(key)});
+  const seen=new Set(), editableFields=new Set(Object.keys(FIELDS));
+  d.activities.forEach(a=>{
+    const key=a?.bengkel+':'+a?.no;
+    if(!a || !SHOPS.includes(a.bengkel) || !Number.isInteger(a.no) || a.no<1 || seen.has(key) ||
+       !['item','deskripsi','pic','status','prioritas','keterangan','kendala','jenis_aset'].every(k=>typeof a[k]==='string') ||
+       !['r_mulai','r_selesai','a_mulai','a_selesai'].every(k=>a[k]===null || isoDate(a[k])!==null) ||
+       !(a.progres_aktual===null || isReported(a.progres_aktual)) || !/^[a-f0-9]{64}$/.test(a.revision||'') ||
+       !Array.isArray(a.editable) || a.editable.some(f=>!editableFields.has(f)) ||
+       !a.asset || !['engine','irrigator','pipa','general'].includes(a.asset.type) ||
+       !(a.asset.target===null || Number.isFinite(a.asset.target)&&a.asset.target>=0) ||
+       !(a.asset.selesai===null || Number.isFinite(a.asset.selesai)&&a.asset.selesai>=0) || typeof a.asset.warning!=='string')
+      throw new Error('Data aktivitas tidak valid atau nomor duplikat; data tidak ditampilkan.');
+    seen.add(key);
+  });
+  d.history.forEach(h=>{
+    if(!h || !SHOPS.includes(h.bengkel) || !Number.isInteger(h.no) || h.no<1 ||
+       !['kolom','sebelum','sesudah','pelapor','waktu'].every(k=>typeof h[k]==='string'))
+      throw new Error('Data riwayat tidak valid; data tidak ditampilkan.');
+  });
   const dates=d.activities.flatMap(a=>[isoDate(a.r_mulai),isoDate(a.r_selesai)]).filter(x=>x!==null);
   if(dates.length && Math.max(...dates)-Math.min(...dates)>200*366*86400000) throw new Error('Rentang tanggal rencana melebihi 200 tahun; periksa tanggal di spreadsheet.');
 }

@@ -12,7 +12,7 @@ const assert=require('node:assert/strict');
    assert.ok(source.includes("const API_URL='https://script.google.com/test/exec';"),'Uji wajib memakai endpoint tiruan');
    await page.route('**/pg2-redesign.js*',r=>r.fulfill({contentType:'application/javascript',body:source}));
    const editable=['jenis_aset','status','pic','r_mulai','r_selesai','selesai_aset','kendala','prioritas','keterangan'];
-   const activities=['Central PG2','FM4','OP2'].map(bengkel=>({bengkel,no:1,item:'UNIT',deskripsi:'Aktivitas uji',pic:'Tim lama',r_mulai:'2026-12-01',r_selesai:'2027-01-01',status:'Berjalan',prioritas:'Tinggi',jenis_aset:'Engine',asset:{type:'engine',target:44,selesai:1,warning:''},progres_aktual:2.27,kendala:'Menunggu material',keterangan:'',revision:'a'.repeat(64),editable}));
+   const activities=['Central PG2','FM4','OP2'].map(bengkel=>({bengkel,no:1,item:'UNIT',deskripsi:'Aktivitas uji',pic:'Tim lama',r_mulai:'2026-12-01',r_selesai:'2027-01-01',a_mulai:null,a_selesai:null,status:'Berjalan',prioritas:'Tinggi',jenis_aset:'Engine',asset:{type:'engine',target:44,selesai:1,warning:''},progres_aktual:2.27,kendala:'Menunggu material',keterangan:'',revision:'a'.repeat(64),editable}));
    let writes=[],status='ok',allowEdit=false;
    await page.route('https://script.google.com/**',async route=>{
     const req=route.request(),u=new URL(req.url());

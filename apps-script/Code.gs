@@ -67,7 +67,7 @@ function readDashboard_() {
       if (!Number.isInteger(no) || no < 1 || !String(r[2] || '').trim() || seen.has(no)) throw new Error('Nomor/aktivitas tidak valid: ' + name + ' baris ' + (i+2));
       seen.add(no);
       const target = numberOrNull_(r[15]), selesai = numberOrNull_(r[16]);
-      const jenis = String(r[17] || '').trim() || 'Belum dipilih';
+      const jenis = canonicalAssetType_(r[17]);
       const type = jenis === 'Engine' ? 'engine' : jenis === 'Irrigator' ? 'irrigator' : jenis === 'Pipa manual' ? 'pipa' : 'general';
       let progress = numberOrNull_(r[11]);
       // Rumus Q/P sering menampilkan 0 saat Q kosong; itu bukan laporan.
@@ -128,6 +128,11 @@ function readFormulasBatch_(id,refs) {
     console.warn('Pembacaan rumus berkelompok gagal; gunakan pembacaan biasa.');
     return null;
   }
+}
+function canonicalAssetType_(value) {
+  const text=String(value||'').trim();
+  const known=['Engine','Irrigator','Pipa manual','Bukan aset','Belum dipilih'];
+  return known.find(label=>label.toLowerCase()===text.toLowerCase()) || text || 'Belum dipilih';
 }
 function numberOrNull_(v) { return typeof v === 'number' && Number.isFinite(v) ? v : null; }
 function dateOnly_(value, zone) {

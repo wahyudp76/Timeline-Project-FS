@@ -21,6 +21,12 @@ function fixture(){
 }
 function request(f,changes){const a=f.ctx.readDashboard_().activities[0];return {id:'a'.repeat(32),bengkel:'Central PG2',no:1,revision:a.revision,pelapor:'Tim',changes};}
 test('membaca bengkel dengan progres kosong dan nol, melindungi formula',()=>{const f=fixture(),d=f.ctx.readDashboard_();assert.equal(d.activities.length,9);assert.equal(d.meta.editEnabled,true);assert.equal(d.meta.publicEdit,true);assert.equal(d.activities[0].progres_aktual,0);assert.equal(d.activities[1].progres_aktual,null);assert.equal(d.activities[2].progres_aktual,50);assert.equal(d.activities[0].editable.includes('target_aset'),false);assert.equal(d.activities[0].editable.includes('progres_aktual'),false);assert.equal(d.history[0].bengkel,'FM4');});
+test('jenis aset menormalkan kapitalisasi tidak konsisten pada output web',()=>{
+ const f=fixture();f.raw.OP2[2][17]='irrigator';
+ const a=f.ctx.readDashboard_().activities.find(x=>x.bengkel==='OP2'&&x.no===2);
+ assert.equal(a.jenis_aset,'Irrigator');assert.equal(a.asset.type,'irrigator');
+});
+
 test('batch atomik berisi semua perubahan dan riwayat, teks bukan formula',()=>{const f=fixture(),p=request(f,[{field:'pic',value:'=1+1'},{field:'selesai_aset',value:5}]);assert.equal(f.ctx.save_(p).ok,true);assert.equal(f.calls.length,1);const r=f.calls[0].body.requests;assert.equal(r.length,5);assert.equal(r[0].updateCells.rows[0].values[0].userEnteredValue.stringValue,'=1+1');assert.equal(r[1].updateCells.rows[0].values[0].userEnteredValue.numberValue,5);assert.equal(r[4].appendCells.rows.length,2);});
 test('tolak kolom rumus, input tidak valid, dan data berubah tanpa menulis',()=>{const f=fixture();let p=request(f,[{field:'target_aset',value:10}]);assert.equal(f.ctx.save_(p).err,'formula');p=request(f,[{field:'selesai_aset',value:100}]);assert.equal(f.ctx.save_(p).err,'input');p=request(f,[{field:'pic',value:'Baru'}]);f.raw['Central PG2'][1][3]='Diubah orang lain';assert.equal(f.ctx.save_(p).err,'konflik');assert.equal(f.calls.length,0);});
 test('tanggal tidak valid dan perubahan ganda ditolak',()=>{const f=fixture();assert.equal(f.ctx.save_(request(f,[{field:'r_mulai',value:'2027-02-30'}])).err,'input');assert.equal(f.ctx.save_(request(f,[{field:'pic',value:'A'},{field:'pic',value:'B'}])).err,'input');assert.equal(f.calls.length,0);});
