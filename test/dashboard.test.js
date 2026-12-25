@@ -50,9 +50,12 @@ test('riwayat menampilkan hingga 100 entri sesuai cakupan', () => {
 
 test('validasi kontrak backend dan duplikasi bengkel/nomor', () => {
   const {run} = dashboard();
-  assert.doesNotThrow(() => run(`validateResponse({ok:true,meta:{versiData:1,backend:'pg2-2027-v1'},activities:[{bengkel:'FM4',no:1,deskripsi:'A'}],history:[]})`));
+  const activity="{bengkel:'FM4',no:1,item:'UNIT',deskripsi:'A',pic:'',r_mulai:null,r_selesai:null,a_mulai:null,a_selesai:null,status:'',prioritas:'',keterangan:'',progres_aktual:null,kendala:'',jenis_aset:'Belum dipilih',asset:{type:'general',target:null,selesai:null,warning:''},revision:'"+'a'.repeat(64)+"',editable:[]}";
+  assert.doesNotThrow(() => run(`validateResponse({ok:true,meta:{versiData:1,backend:'pg2-2027-v1'},activities:[${activity}],history:[]})`));
   assert.throws(() => run(`validateResponse({ok:true,meta:{versiData:7},activities:[],history:[]})`));
-  assert.throws(() => run(`validateResponse({ok:true,meta:{versiData:1,backend:'pg2-2027-v1'},activities:[{bengkel:'FM4',no:1,deskripsi:'A'},{bengkel:'FM4',no:1,deskripsi:'B'}],history:[]})`));
+  assert.throws(() => run(`validateResponse({ok:true,meta:{versiData:1,backend:'pg2-2027-v1'},activities:[${activity},${activity}],history:[]})`));
+  assert.throws(() => run(`validateResponse({ok:true,meta:{versiData:1,backend:'pg2-2027-v1'},activities:[{...${activity},progres_aktual:140}],history:[]})`));
+  assert.throws(() => run(`validateResponse({ok:true,meta:{versiData:1,backend:'pg2-2027-v1'},activities:[],history:[{bengkel:'FM4',no:null,kolom:'status',sebelum:'',sesudah:'Selesai',pelapor:'',waktu:''}]})`));
 });
 
 test('versi app-shell konsisten dengan index', () => {
