@@ -29,9 +29,11 @@ function output_(result, cb) {
     .setMimeType(cb ? ContentService.MimeType.JAVASCRIPT : ContentService.MimeType.JSON);
 }
 function readDashboard_() {
-  const id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+  const props=PropertiesService.getScriptProperties();
+  const id = props.getProperty('SPREADSHEET_ID');
   if (!id) throw new Error('SPREADSHEET_ID belum diatur');
-  const cache=CacheService.getScriptCache(), cacheKey='dashboard:v1:'+digest_(id).slice(0,32);
+  const generation=props.getProperty('PG2_DASHBOARD_GENERATION')||'0';
+  const cache=CacheService.getScriptCache(), cacheKey='dashboard:v1:'+digest_(id).slice(0,32)+':'+generation;
   // Cache singkat mengurangi panggilan SpreadsheetApp/API saat banyak pengguna membuka
   // dashboard berdekatan. Batas ukuran dijaga di bawah limit CacheService (100 KB/key).
   try {
@@ -40,7 +42,8 @@ function readDashboard_() {
       const info=JSON.parse(manifest), parts=[];
       for(let i=0;i<info.count;i++){const part=cache.get(cacheKey+':'+info.version+':'+i);if(part===null)throw new Error('Cache tidak lengkap');parts.push(part);}
       const result=JSON.parse(parts.join(''));
-      result.meta.diambil=new Date().toISOString();
+      // Pertahankan waktu sumber snapshot; cacheHitAt adalah waktu respons cache.
+      result.meta.cacheHitAt=new Date().toISOString();
       result.meta.waktuBackendMs=0;
       result.meta.cache='hit';
       return result;
@@ -85,16 +88,24 @@ function readDashboard_() {
   });
   const history=history_(ss);
   const result={ok:true,meta:{versiData:1,backend:'pg2-2027-v1',diambil:new Date().toISOString(),editEnabled:true,publicEdit:true,waktuBackendMs:Date.now()-startMs,metodeRumus:batchedFormulas?'batch':'fallback',cache:'miss'},activities:activities,history:history};
-  try {
-    const serialized=JSON.stringify(result), chunkSize=70000;
-    // Pecah payload: setiap value cache tetap di bawah limit 100 KB/key.
-    // Total dibatasi agar tidak menghabiskan kuota CacheService; cache selalu opsional.
-    if(serialized.length<=700000){
-      const version=digest_(serialized).slice(0,16), count=Math.ceil(serialized.length/chunkSize);
-      for(let i=0;i<count;i++)cache.put(cacheKey+':'+version+':'+i,serialized.slice(i*chunkSize,(i+1)*chunkSize),15);
-      cache.put(cacheKey,JSON.stringify({version:version,count:count}),15);
-    }
-  } catch (_) { /* Cache bersifat optimasi; sumber utama tetap spreadsheet. */ }
+  // Publikasikan snapshot di bawah lock dan hanya bila tidak ada write sejak baca dimulai.
+  // Ini mencegah GET lama mengisi ulang cache sesudah POST menginvalidasinya.
+  const cacheLock=LockService.getScriptLock();
+  if(cacheLock.tryLock(2000)){
+    try {
+      if((props.getProperty('PG2_DASHBOARD_GENERATION')||'0')===generation){
+        const serialized=JSON.stringify(result), chunkSize=70000;
+        // Pecah payload: setiap value cache tetap di bawah limit 100 KB/key.
+        // Total dibatasi agar tidak menghabiskan kuota CacheService; cache selalu opsional.
+        if(serialized.length<=700000){
+          const version=digest_(serialized).slice(0,16), count=Math.ceil(serialized.length/chunkSize);
+          for(let i=0;i<count;i++)cache.put(cacheKey+':'+version+':'+i,serialized.slice(i*chunkSize,(i+1)*chunkSize),15);
+          cache.put(cacheKey,JSON.stringify({version:version,count:count}),15);
+        }
+      }
+    } catch (_) { /* Cache bersifat optimasi; sumber utama tetap spreadsheet. */ }
+    finally {cacheLock.releaseLock();}
+  }
   return result;
 }
 
@@ -254,10 +265,12 @@ function save_(p) {
     console.error('Google Sheets advanced service tidak tersedia; batch belum dikirim.');
     return failure_('config','Google Sheets API belum tersedia di Apps Script. Tambahkan layanan Google Sheets API (identifier Sheets), beri otorisasi dan deploy versi baru. Belum ada perubahan yang dikirim.');
   }
+  // Majukan generasi di dalam write-lock sebelum batch. Jika batch gagal, hanya terjadi cache miss.
+  // GET yang sedang membaca generasi lama tidak boleh mempublikasikan snapshot setelah write ini.
+  try { props.setProperty('PG2_DASHBOARD_GENERATION',String(Date.now())+'-'+Utilities.getUuid()); }
+  catch (_) { return failure_('config','Cache dashboard tidak dapat disinkronkan. Belum ada perubahan yang dikirim.'); }
   // Satu batchUpdate Sheets API: semua sel dan riwayat diterapkan bersama atau ditolak.
   // Exception selama panggilan tetap dianggap tidak pasti: jangan mengirim ulang otomatis.
   Sheets.Spreadsheets.batchUpdate({requests:requests},id);
-  // Pastikan pembacaan berikutnya melihat hasil baru segera, bukan entri TTL lama.
-  try { CacheService.getScriptCache().remove('dashboard:v1:'+digest_(id).slice(0,32)); } catch (_) {}
   return {ok:true};
 }
